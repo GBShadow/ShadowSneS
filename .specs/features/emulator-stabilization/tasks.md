@@ -163,7 +163,9 @@ T41 → T42 → T43 → T44 → T45
 
 **Done when**:
 
-- [ ] `danzeff/danzeff.o` compila em `pspdev/pspdev:latest` sem erro ou warning de `memcpy` implícito
+- [x] `danzeff/danzeff.o` compila em `pspdev/pspdev:latest` sem erro ou warning de `memcpy` implícito
+
+**Status**: Done (verificado: `make -f makefile_multi danzeff/danzeff.o` sem erros nem warnings)
 
 **Tests**: none
 **Gate**: Build
