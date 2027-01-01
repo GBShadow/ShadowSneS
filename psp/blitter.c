@@ -150,7 +150,7 @@ void guDrawBuffer(u16* video_buffer,int src_w,int src_h,int src_pitch,int dst_w,
   sceGuDrawArray(GU_SPRITES,GU_TEXTURE_16BIT|GU_VERTEX_16BIT|GU_TRANSFORM_2D,vertices_ptr-vertices,0,vertices);
   
       
-  sceGuFinish();
+  sceGuFinishId(1);
 //  sceGuSync(0,0);
 //  if (os9x_vsync) sceDisplayWaitVblankStart();		
 //  sceGuSwapBuffers();  

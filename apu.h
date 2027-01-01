@@ -106,7 +106,7 @@ typedef struct {
 	int apu_event2_cpt1;
 	int apu_event1_cpt2;
 	int apu_event2_cpt2;
-	int apu_init_after_load;
+	volatile int apu_init_after_load;
 	int apu_can_execute;
 	int apu_ram_write_cpt1;
 	int apu_ram_write_cpt2;

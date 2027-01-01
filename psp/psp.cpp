@@ -1899,8 +1899,9 @@ int g_cbid;
 // Ge render callback
 static volatile int g_ge_last_pass = 0;
 static volatile int g_ge_overlay_pending = 0;
-static void GeCallback(int id, void *arg)
+static void GeCallback(int id)
 {
+	if (id != 1) return;
 	swap_buf^=1;
 	pg_drawframe=swap_buf^1;
 
@@ -1964,14 +1965,7 @@ static void GeCallback(int id, void *arg)
 
 static void SetGeCallback(void)
 {
-	PspGeCallbackData cb;
-
-	cb.signal_func = NULL;
-	cb.signal_arg = NULL;
-	cb.finish_func = GeCallback;
-	cb.finish_arg = NULL;
-	g_cbid = sceGeSetCallback(&cb);
-
+	sceGuSetCallback(GU_CALLBACK_FINISH, GeCallback);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////
