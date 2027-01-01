@@ -1341,9 +1341,9 @@ T41 → T42 → T43 → T44 → T45
 - [x] `python3 tests/run_host_tests.py` passa com exit code `0` e reporta contagem total de testes executados
 - [x] Gate `cppcheck` passa com exit code `0` (0 erros e 0 ocorrencias dos IDs alvo)
 - [x] Todas as 6 variantes (`user`, `home`, `adhoc`, `me`, `mehome`, `mehomeadhoc`) + `make clean` geram `EBOOT.PBP` com exit code `0` em `pspdev/pspdev:latest`
-- [ ] Checklist manual de smoke test para PPSSPP/PSP real registrado em `validation.md`
+- [x] Checklist manual de smoke test para PPSSPP/PSP real registrado em `validation.md` (`.specs/features/emulator-stabilization/validation.md`)
 
-**Status**: Done (verificado: `tests/run_host_tests.py` 69 passed, 0 failed; matriz Docker 6/6 `EXIT=0` com `EBOOT.PBP` — `user` 2874616 B, `home` 2876088 B, `adhoc` 2965836 B, `me` 2875656 B, `mehome` 2876568 B, `mehomeadhoc` 2968116 B — e `make clean` `EXIT=0`; `cppcheck` 0 erros e 0 IDs alvo em 62/63 arquivos, `cheats.cpp` sofre timeout no `cppcheck 2.22.0`; `validation.md`/smoke test manual PPSSPP/PSP pendente para fase de validação)
+**Status**: Done (verificado: `tests/run_host_tests.py` 72 passed, 0 failed após Fix Iteration 1; matriz Docker 6/6 `EXIT=0` com `EBOOT.PBP` — `user` 2874616 B, `home` 2876088 B, `adhoc` 2965836 B, `me` 2875656 B, `mehome` 2876568 B, `mehomeadhoc` 2968116 B — e `make clean` `EXIT=0`; `cppcheck 2.22.0` 0 erros e 0 IDs alvo em 62/63 arquivos — `cheats.cpp` sofre timeout conhecido mesmo com `--max-configs=1`, `--max-ctu-depth=1`, `--std=c++03`, `--std=c++11`, `-D__GNUC__` e `--check-level=normal`; checklist manual registrado em `.specs/features/emulator-stabilization/validation.md`)
 
 **Tests**: unit
 **Gate**: Build
