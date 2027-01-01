@@ -113,6 +113,11 @@ def generate_extracted_headers(out_dir: Path) -> None:
         mem_init_fn + "\n\n" + mem_deinit_fn + "\n", encoding="utf-8"
     )
 
+    dma_src = (ROOT / "dma.cpp").read_text(encoding="utf-8", errors="replace")
+    dma_start = dma_src.index("if (Settings.SDD1)")
+    dma_end = dma_src.index("#ifdef DEBUGGER", dma_start)
+    (out_dir / "dma_guards_sut.inc").write_text(dma_src[dma_start:dma_end] + "\n", encoding="utf-8")
+
 
 def main() -> int:
     ran = 0

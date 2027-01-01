@@ -593,6 +593,110 @@ static bool test_memmap_init_null_checks_and_tilecached_zero() {
     return g_live_allocs == 0;
 }
 
+// --- T18: dma.cpp S-DD1 ABank < 0xc0, SPC7110 malloc NULL, SA-1 GetBasePointer NULL ---
+namespace dma_sut {
+struct SDMA {
+    uint8 ABank = 0;
+    uint16 AAddress = 0;
+    uint8 BAddress = 0;
+    uint16 TransferBytes = 0;
+    bool8 AAddressFixed = FALSE;
+    bool8 AAddressDecrement = FALSE;
+};
+struct SSettings { bool8 SDD1 = FALSE; bool8 SDD1Pack = FALSE; bool8 SPC7110 = FALSE; };
+struct SMemory {
+    uint8 *SDD1Index = nullptr;
+    uint32 SDD1Entries = 0;
+    uint8 *SDD1Data = nullptr;
+    uint8 SDD1LoggedData[64] = {};
+    uint32 SDD1LoggedDataCount = 0;
+    uint8 ROM[0x20000] = {};
+    uint32 MAX_ROM_SIZE = 0x20000;
+};
+struct SDecomp { uint8 read() { return 0x42; } };
+struct SS7Emu { SDecomp decomp; uint8 r4809 = 0x10; uint8 r480a = 0; };
+struct SSA1 { bool8 in_char_dma = FALSE; };
+
+static constexpr uint32 MEMMAP_MAX_SDD1_LOGGED_ENTRIES = 8;
+static SSettings Settings;
+static SMemory Memory;
+static SS7Emu s7emu;
+static SSA1 SA1;
+static uint8 ROM_GLOBAL[0x5000] = {};
+static uint8 *g_base_ptr = nullptr;
+static bool g_malloc_should_fail = false;
+
+static uint8 *GetBasePointer(uint32) { return g_base_ptr; }
+static int S9xCompareSDD1IndexEntries(const void *, const void *) { return 0; }
+static void *dma_malloc(size_t sz) { return g_malloc_should_fail ? nullptr : std::malloc(sz); }
+#define malloc(sz) dma_malloc(sz)
+
+static void run_dma_prefix(SDMA *d, int count, uint8 *&spc7110_dma, uint8 *&in_sdd1_dma, bool8 &in_sa1_dma, int &inc) {
+    (void)in_sdd1_dma;
+    (void)inc;
+#include "dma_guards_sut.inc"
+}
+
+#undef malloc
+} // namespace dma_sut
+
+static bool test_dma_sdd1_guards_low_abank() {
+    using namespace dma_sut;
+    Settings = SSettings{};
+    Settings.SDD1 = TRUE;
+    Memory = SMemory{};
+    ROM_GLOBAL[0x4801] = 1;
+    // Sentinel bytes just below 0x4804 would have been read if ABank < 0xc0 was unguarded.
+    ROM_GLOBAL[0x4800] = 0xFF;
+    ROM_GLOBAL[0x4802] = 0xFF;
+    ROM_GLOBAL[0x4803] = 0xFF;
+
+    SDMA d;
+    d.AAddressFixed = TRUE;
+    d.ABank = 0x10; // < 0xc0
+    d.AAddress = 0x1234;
+    d.TransferBytes = 16;
+
+    uint8 *spc7110_dma = nullptr;
+    uint8 *in_sdd1_dma = nullptr;
+    bool8 in_sa1_dma = FALSE;
+    int inc = 0;
+    run_dma_prefix(&d, 16, spc7110_dma, in_sdd1_dma, in_sa1_dma, inc);
+    // Must not log bogus entry using negative bank index, and must clear 0x4801.
+    return Memory.SDD1LoggedDataCount == 0 && ROM_GLOBAL[0x4801] == 0;
+}
+
+static bool test_dma_guards_null_malloc_and_null_base() {
+    using namespace dma_sut;
+    Settings = SSettings{};
+    Settings.SPC7110 = TRUE;
+    s7emu.r4809 = 0x10;
+    s7emu.r480a = 0x00;
+    g_malloc_should_fail = true;
+
+    SDMA d;
+    d.ABank = 0x50;
+    d.AAddress = 0x4800;
+    uint8 *spc7110_dma = nullptr;
+    uint8 *in_sdd1_dma = nullptr;
+    bool8 in_sa1_dma = FALSE;
+    int inc = 0;
+    run_dma_prefix(&d, 8, spc7110_dma, in_sdd1_dma, in_sa1_dma, inc);
+    if (spc7110_dma != nullptr || s7emu.r4809 != 0x10 || d.AAddress != 0x4800) return false;
+
+    // Now test SA-1 char-conv DMA when GetBasePointer returns NULL.
+    Settings.SPC7110 = FALSE;
+    SA1.in_char_dma = TRUE;
+    ROM_GLOBAL[0x2231] = 0;
+    d.BAddress = 0x18;
+    d.ABank = 0x40;
+    d.AAddress = 0x0000;
+    g_base_ptr = nullptr;
+    in_sa1_dma = FALSE;
+    run_dma_prefix(&d, 8, spc7110_dma, in_sdd1_dma, in_sa1_dma, inc);
+    return in_sa1_dma == FALSE;
+}
+
 int main() {
     RUN_TEST(test_mainloop_syncs_pcw_when_pcbase_valid);
     RUN_TEST(test_mainloop_guards_null_pcbase);
@@ -610,6 +714,8 @@ int main() {
     RUN_TEST(test_spc7110_datarom_negative_and_huge_adjust);
     RUN_TEST(test_spc7110_postload_masks_offsets_and_guards_null);
     RUN_TEST(test_memmap_init_null_checks_and_tilecached_zero);
+    RUN_TEST(test_dma_sdd1_guards_low_abank);
+    RUN_TEST(test_dma_guards_null_malloc_and_null_base);
     std::printf("Total: %d passed, %d failed\n", g_tests_run - g_tests_failed, g_tests_failed);
     return g_tests_failed ? 1 : 0;
 }

@@ -583,8 +583,10 @@ T41 → T42 → T43 → T44 → T45
 
 **Done when**:
 
-- [ ] Os 3 caminhos de DMAabortam/usam fallback seguro sem acesso OOB nem dereferência nula
-- [ ] Teste unitário em `tests/test_core_regressions.cpp` valida guarda de `ABank < 0xc0` e ponteiro nulo (2 novos testes passam)
+- [x] Os 3 caminhos de DMAabortam/usam fallback seguro sem acesso OOB nem dereferência nula
+- [x] Teste unitário em `tests/test_core_regressions.cpp` valida guarda de `ABank < 0xc0` e ponteiro nulo (2 novos testes passam)
+
+**Status**: Done (verificado: `tests/run_host_tests.py` 23 passed, 0 failed; `dma.o` compilado em `pspdev/pspdev:latest` sem erros)
 
 **Tests**: unit
 **Gate**: Quick

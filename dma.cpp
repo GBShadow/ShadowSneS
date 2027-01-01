@@ -132,25 +132,90 @@ void S9xDoDMA (uint8 Channel)
     {
 		if (d->AAddressFixed && ROM_GLOBAL [0x4801] > 0)
 		{
-			// Hacky support for pre-decompressed S-DD1 data
-			inc = !d->AAddressDecrement ? 1 : -1;
-			uint32 address = (((d->ABank << 16) | d->AAddress) & 0xfffff) << 4;
-			
-			address |= ROM_GLOBAL [0x4804 + ((d->ABank - 0xc0) >> 4)];
+			if (d->ABank >= 0xc0)
+			{
+				// Hacky support for pre-decompressed S-DD1 data
+				inc = !d->AAddressDecrement ? 1 : -1;
+				uint32 address = (((d->ABank << 16) | d->AAddress) & 0xfffff) << 4;
+				
+				address |= ROM_GLOBAL [0x4804 + ((d->ABank - 0xc0) >> 4)];
 
 #ifdef SDD1_DECOMP
-			if(Settings.SDD1Pack)
-			{
-				uint8* in_ptr=GetBasePointer(((d->ABank << 16) | d->AAddress));
-				in_ptr+=d->AAddress;
+				if(Settings.SDD1Pack)
+				{
+					uint8* in_ptr=GetBasePointer(((d->ABank << 16) | d->AAddress));
+					if (in_ptr)
+					{
+						in_ptr+=d->AAddress;
 
-				SDD1_decompress(sdd1_buffer,in_ptr,d->TransferBytes);
-				in_sdd1_dma=sdd1_buffer;
+						SDD1_decompress(sdd1_buffer,in_ptr,d->TransferBytes);
+						in_sdd1_dma=sdd1_buffer;
 #ifdef SDD1_VERIFY
+						void *ptr = bsearch (&address, Memory.SDD1Index, 
+							Memory.SDD1Entries, 12, S9xCompareSDD1IndexEntries);
+						if(memcmp(sdd1_buffer, ptr, d->TransferBytes))
+						{
+							uint8 *p = Memory.SDD1LoggedData;
+							bool8 found = FALSE;
+							uint8 SDD1Bank = ROM_GLOBAL [0x4804 + ((d->ABank - 0xc0) >> 4)] | 0xf0;
+							
+							for (uint32 i = 0; i < Memory.SDD1LoggedDataCount; i++, p += 8)
+							{
+								if (*p == d->ABank ||
+									*(p + 1) == (d->AAddress >> 8) &&
+									*(p + 2) == (d->AAddress & 0xff) &&
+									*(p + 3) == (count >> 8) &&
+									*(p + 4) == (count & 0xff) &&
+									*(p + 7) == SDD1Bank)
+								{
+									found = TRUE;
+								}
+							}
+							if (!found && Memory.SDD1LoggedDataCount < MEMMAP_MAX_SDD1_LOGGED_ENTRIES)
+							{
+								int j=0;
+								while(ptr[j]==sdd1_buffer[j])
+									j++;
+			
+								*p = d->ABank;
+								*(p + 1) = d->AAddress >> 8;
+								*(p + 2) = d->AAddress & 0xff;
+								*(p + 3) = j&0xFF;
+								*(p + 4) = (j>>8)&0xFF;
+								*(p + 7) = SDD1Bank;
+								Memory.SDD1LoggedDataCount += 1;
+							}
+						}
+#endif
+					}
+				}
+
+				else
+				{
+#endif
+#if defined(__linux__) || defined (__WIN32__) || defined(__MACOSX__)
 				void *ptr = bsearch (&address, Memory.SDD1Index, 
 					Memory.SDD1Entries, 12, S9xCompareSDD1IndexEntries);
-				if(memcmp(sdd1_buffer, ptr, d->TransferBytes))
+				if (ptr)
+					in_sdd1_dma = *(uint32 *) ((uint8 *) ptr + 4) + Memory.SDD1Data;
+#else
+				uint8 *ptr = Memory.SDD1Index;
+				
+				for (uint32 e = 0; e < Memory.SDD1Entries; e++, ptr += 12)
 				{
+					if (address == *(uint32 *) ptr)
+					{
+						in_sdd1_dma = *(uint32 *) (ptr + 4) + Memory.SDD1Data;
+						break;
+					}
+				}
+#endif
+				
+				if (!in_sdd1_dma)
+				{
+					// No matching decompressed data found. Must be some new 
+					// graphics not encountered before. Log it if it hasn't been
+					// already.
 					uint8 *p = Memory.SDD1LoggedData;
 					bool8 found = FALSE;
 					uint8 SDD1Bank = ROM_GLOBAL [0x4804 + ((d->ABank - 0xc0) >> 4)] | 0xf0;
@@ -158,108 +223,52 @@ void S9xDoDMA (uint8 Channel)
 					for (uint32 i = 0; i < Memory.SDD1LoggedDataCount; i++, p += 8)
 					{
 						if (*p == d->ABank ||
-							*(p + 1) == (d->AAddress >> 8) &&
+							(*(p + 1) == (d->AAddress >> 8) &&
 							*(p + 2) == (d->AAddress & 0xff) &&
 							*(p + 3) == (count >> 8) &&
 							*(p + 4) == (count & 0xff) &&
-							*(p + 7) == SDD1Bank)
+							*(p + 7) == SDD1Bank))
 						{
 							found = TRUE;
+							break;
 						}
 					}
 					if (!found && Memory.SDD1LoggedDataCount < MEMMAP_MAX_SDD1_LOGGED_ENTRIES)
 					{
-						int j=0;
-						while(ptr[j]==sdd1_buffer[j])
-							j++;
-	
 						*p = d->ABank;
 						*(p + 1) = d->AAddress >> 8;
 						*(p + 2) = d->AAddress & 0xff;
-						*(p + 3) = j&0xFF;
-						*(p + 4) = (j>>8)&0xFF;
+						*(p + 3) = count >> 8;
+						*(p + 4) = count & 0xff;
 						*(p + 7) = SDD1Bank;
 						Memory.SDD1LoggedDataCount += 1;
 					}
 				}
-#endif
-			}
-
-			else
-			{
-#endif
-#if defined(__linux__) || defined (__WIN32__) || defined(__MACOSX__)
-			void *ptr = bsearch (&address, Memory.SDD1Index, 
-				Memory.SDD1Entries, 12, S9xCompareSDD1IndexEntries);
-			if (ptr)
-				in_sdd1_dma = *(uint32 *) ((uint8 *) ptr + 4) + Memory.SDD1Data;
-#else
-			uint8 *ptr = Memory.SDD1Index;
-			
-			for (uint32 e = 0; e < Memory.SDD1Entries; e++, ptr += 12)
-			{
-				if (address == *(uint32 *) ptr)
-				{
-					in_sdd1_dma = *(uint32 *) (ptr + 4) + Memory.SDD1Data;
-					break;
-				}
-			}
-#endif
-			
-			if (!in_sdd1_dma)
-			{
-				// No matching decompressed data found. Must be some new 
-				// graphics not encountered before. Log it if it hasn't been
-				// already.
-				uint8 *p = Memory.SDD1LoggedData;
-				bool8 found = FALSE;
-				uint8 SDD1Bank = ROM_GLOBAL [0x4804 + ((d->ABank - 0xc0) >> 4)] | 0xf0;
-				
-				for (uint32 i = 0; i < Memory.SDD1LoggedDataCount; i++, p += 8)
-				{
-					if (*p == d->ABank ||
-						(*(p + 1) == (d->AAddress >> 8) &&
-						*(p + 2) == (d->AAddress & 0xff) &&
-						*(p + 3) == (count >> 8) &&
-						*(p + 4) == (count & 0xff) &&
-						*(p + 7) == SDD1Bank))
-					{
-						found = TRUE;
-						break;
-					}
-				}
-				if (!found && Memory.SDD1LoggedDataCount < MEMMAP_MAX_SDD1_LOGGED_ENTRIES)
-				{
-					*p = d->ABank;
-					*(p + 1) = d->AAddress >> 8;
-					*(p + 2) = d->AAddress & 0xff;
-					*(p + 3) = count >> 8;
-					*(p + 4) = count & 0xff;
-					*(p + 7) = SDD1Bank;
-					Memory.SDD1LoggedDataCount += 1;
-				}
-			}
-		}
 #ifdef SDD1_DECOMP
-		}
+				}
 #endif
+			}
 
-		ROM_GLOBAL [0x4801] = 0;
+			ROM_GLOBAL [0x4801] = 0;
+		}
     }
 
 	if (Settings.SPC7110 && (d->AAddress == 0x4800 || d->ABank == 0x50))
 	{
 		spc7110_dma = (uint8 *) malloc (sizeof (uint8) * count);
-		for (int i = 0; i < count; i++)
-			spc7110_dma[i] = s7emu.decomp.read();
+		if (spc7110_dma)
+		{
+			for (int i = 0; i < count; i++)
+				spc7110_dma[i] = s7emu.decomp.read();
 
-		int32 icount = s7emu.r4809 | (s7emu.r480a << 8);
-		icount -= count;
-		s7emu.r4809 =  icount & 0x00ff;
-		s7emu.r480a = (icount & 0xff00) >> 8;
+			int32 icount = s7emu.r4809 | (s7emu.r480a << 8);
+			icount -= count;
+			s7emu.r4809 =  icount & 0x00ff;
+			s7emu.r480a = (icount & 0xff00) >> 8;
 
-		inc = 1;
-		d->AAddress -= count;
+			inc = 1;
+			d->AAddress -= count;
+		}
 	}
 /*	if(Settings.SPC7110&&(d->AAddress==0x4800||d->ABank==0x50))
 	{
@@ -312,7 +321,10 @@ void S9xDoDMA (uint8 Channel)
 		int bytes_per_line = depth * num_chars;
 		int char_line_bytes = bytes_per_char * num_chars;
 		uint32 addr = (d->AAddress / char_line_bytes) * char_line_bytes;
-		uint8 *base = GetBasePointer ((d->ABank << 16) + addr) + addr;
+		uint8 *base_ptr = GetBasePointer ((d->ABank << 16) + addr);
+		if (base_ptr)
+		{
+		uint8 *base = base_ptr + addr;
 		uint8 *buffer = &Memory.ROM [Memory.MAX_ROM_SIZE - 0x10000];
 		uint8 *p = buffer;
 		uint32 inc = char_line_bytes - (d->AAddress % char_line_bytes);
@@ -413,6 +425,7 @@ void S9xDoDMA (uint8 Channel)
 				}
 			}
 			break;
+		}
 		}
     }
 	
