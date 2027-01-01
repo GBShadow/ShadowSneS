@@ -191,7 +191,7 @@ Todas as ambiguidades de escopo e trade-offs estão registradas abaixo (o usuár
 
 | Requirement ID | Story | Phase | Status |
 | --- | --- | --- | --- |
-| BLD-01 | P1: Build Multi-Variante e Compatibilidade PSPSDK/GCC 15.2.0 | Design | Pending |
+| BLD-01 | P1: Build Multi-Variante e Compatibilidade PSPSDK/GCC 15.2.0 | T6, T8, T23, T27, T28, T29 | Implementing |
 | BLD-02 | P1: Build Multi-Variante e Compatibilidade PSPSDK/GCC 15.2.0 | Design | Pending |
 | BLD-03 | P1: Build Multi-Variante e Compatibilidade PSPSDK/GCC 15.2.0 | Design | Pending |
 | BLD-04 | P1: Build Multi-Variante e Compatibilidade PSPSDK/GCC 15.2.0 | T3, T4, T9 | Implementing |

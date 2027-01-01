@@ -242,7 +242,9 @@ T41 → T42 → T43 → T44 → T45
 
 **Done when**:
 
-- [ ] `psp/menu_fx.o` compila em `pspdev/pspdev:latest` com zero erros de tipo de ponteiro
+- [x] `psp/menu_fx.o` compila em `pspdev/pspdev:latest` com zero erros de tipo de ponteiro
+
+**Status**: Done (verificado: `make -f makefile_multi psp/menu_fx.o` sem erros nem warnings)
 
 **Tests**: none
 **Gate**: Build
