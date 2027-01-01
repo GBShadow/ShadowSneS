@@ -4,6 +4,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <string>
+#include <strings.h>
 #include <vector>
 
 typedef uint8_t uint8;
@@ -92,8 +93,16 @@ typedef MemStream *STREAM;
 
 static constexpr int SUCCESS = 1;
 static constexpr int WRONG_FORMAT = -1;
+static constexpr int WRONG_VERSION = -2;
+#ifndef _MAX_PATH
+static constexpr int _MAX_PATH = 260;
+#endif
 static constexpr const char *SNAPSHOT_MAGIC = "#!s9xsnp";
 static constexpr int SNAPSHOT_VERSION = 1;
+static constexpr uint32 DEBUG_MODE_FLAG = 1;
+static constexpr uint32 TRACE_FLAG = 2;
+static constexpr uint32 SINGLE_STEP_FLAG = 4;
+static constexpr uint32 FRAME_ADVANCE_FLAG = 8;
 #define COUNT(a) (int)(sizeof(a) / sizeof((a)[0]))
 
 static int WRITE_STREAM(const void *buf, int len, STREAM s) {
@@ -117,10 +126,17 @@ static int READ_STREAM(void *buf, int len, STREAM s) {
 
 struct SChannel { int32 previous[2]; int16 previous16[2]; };
 struct SSoundData { SChannel channels[8]; };
-struct SSettings { bool8 APUEnabled = FALSE; bool8 SA1 = FALSE; bool8 SPC7110 = FALSE; bool8 SRTC = FALSE; bool8 SPC7110RTC = FALSE; bool8 C4 = FALSE; };
-struct SSA1State { uint8 *PC = nullptr; uint8 *PCBase = nullptr; };
+struct SSettings { bool8 APUEnabled = FALSE; bool8 SA1 = FALSE; bool8 SPC7110 = FALSE; bool8 SRTC = FALSE; bool8 SPC7110RTC = FALSE; bool8 C4 = FALSE; bool8 SDD1 = FALSE; };
+struct SCPUState { uint32 Flags = 0; bool8 InDMA = FALSE; };
+struct SRegisters { uint8 PB = 0; uint8 DB = 0; uint16 PCw = 0; };
+struct SICPU { uint32 ShiftedPB = 0; uint32 ShiftedDB = 0; };
+struct SIPPU { bool8 ColorsChanged = FALSE; bool8 OBJChanged = FALSE; bool8 RenderThisFrame = FALSE; };
+struct SSA1State { uint8 *PC = nullptr; uint8 *PCBase = nullptr; uint32 Flags = 0; };
 struct SSA1Reg { uint16 PCw = 0; };
-struct SMemory { uint8 *C4RAM = nullptr; };
+struct SMemory {
+    uint8 *C4RAM = nullptr;
+    void FixROMSpeed() {}
+};
 struct SRTCData { uint8 reg[20] = {}; };
 struct SPPUPack { int PPU = 0; };
 struct SAPUPack { int APU = 0; };
@@ -128,6 +144,10 @@ struct SIAPUunc { uint8 *RAM = nullptr; };
 
 static SSoundData SoundData = {};
 static SSettings Settings;
+static SCPUState CPU;
+static SRegisters Registers;
+static SICPU ICPU;
+static SIPPU IPPU;
 static SSA1State SA1;
 static SSA1Reg SA1Registers;
 static SMemory Memory;
@@ -135,7 +155,10 @@ static SRTCData RTCData;
 static SPPUPack PPUPack;
 static SAPUPack APUPack;
 static SIAPUunc IAPUuncached;
-static int CPU = 0, Registers = 0, DMA[1] = {}, SnapCPU[1], SnapRegisters[1], SnapPPU[1], SnapDMA[1];
+static int APUuncached = 0;
+static bool8 IAPU_APUExecuting = FALSE;
+static int apu_init_after_load = 0;
+static int DMA[1] = {}, SnapCPU[1], SnapRegisters[1], SnapPPU[1], SnapDMA[1];
 static int SnapAPU[1], SnapAPURegisters[1], SnapSoundData[1], APURegistersUncached = 0;
 static int SnapSA1[1], SnapSA1Registers[1], s7snap = 0, SnapSPC7110Snap[1], srtcsnap = 0, SnapSRTCSnap[1];
 static uint8 VRAM[0x10000], RAM[0x20000], SRAM[0x20000], ROM_GLOBAL[0x8000];
@@ -145,9 +168,24 @@ static void S9xSetSoundMute(bool8) {}
 static void S9xSA1PackStatus() {}
 static void S9xSPC7110PreSaveState() {}
 static void S9xSRTCPreSaveState() {}
+static void S9xSPC7110PostLoadState() {}
+static void S9xSRTCPostLoadState() {}
+static void S9xSDD1PostLoadState() {}
+static void S9xReset() {}
+static void S9xFixColourBrightness() {}
+static void S9xFixSA1AfterSnapshotLoad() {}
+static void S9xSetPCBase(uint32) {}
+static void S9xUnpackStatus() {}
+static void S9xFixCycles() {}
+static void S9xReschedule() {}
+static const char *S9xBasename(const char *p) { return p; }
 static std::vector<std::string> g_frozen_names;
 static void FreezeStruct(STREAM, const char *name, void *, int *, int) {
     g_frozen_names.push_back(name);
+}
+static int UnfreezeStruct(STREAM, const char *name, void *, int *, int) {
+    if (std::strcmp(name, "APU") == 0) return WRONG_FORMAT;
+    return SUCCESS;
 }
 
 #include "snapshot_sut.inc"
@@ -176,24 +214,46 @@ static bool test_snapshot_sa1_pcw_synced_before_freeze() {
 
 static bool test_snapshot_c4r_roundtrip_and_legacy_compat() {
     using namespace snapshot_sut;
+    auto stream_contains = [](const MemStream &st, const char *needle) {
+        size_t nlen = std::strlen(needle);
+        if (st.data.size() < nlen) return false;
+        for (size_t i = 0; i + nlen <= st.data.size(); i++) {
+            if (std::memcmp(st.data.data() + i, needle, nlen) == 0) return true;
+        }
+        return false;
+    };
+
     uint8 c4_orig[0x2000];
     for (int i = 0; i < 0x2000; i++) c4_orig[i] = static_cast<uint8>((i * 37 + 13) & 0xff);
-    Settings.SA1 = FALSE;
+    Settings = SSettings{};
     Settings.C4 = TRUE;
     Memory.C4RAM = c4_orig;
 
+    // 1. Freeze_Internal must serialize C4R block when Settings.C4 && Memory.C4RAM.
     MemStream s;
-    FreezeBlock(&s, "C4R", Memory.C4RAM, 0x2000);
+    Freeze_Internal(&s);
+    if (!stream_contains(s, "C4R:008192:")) return false;
+
+    // 2. Unfreeze must restore the full 0x2000 C4RAM contents.
     uint8 c4_restored[0x2000] = {};
+    Memory.C4RAM = c4_restored;
     s.pos = 0;
-    if (UnfreezeBlock(&s, "C4R", c4_restored, 0x2000) != SUCCESS) return false;
+    if (Unfreeze(&s) != SUCCESS) return false;
     if (std::memcmp(c4_orig, c4_restored, 0x2000) != 0) return false;
 
-    // Legacy snapshot without C4R block: UnfreezeBlock returns WRONG_FORMAT without crashing or corrupting buffer.
-    MemStream empty;
+    // 3. When Settings.C4 is FALSE, Freeze_Internal must NOT emit C4R.
+    Settings.C4 = FALSE;
+    MemStream s_legacy;
+    Freeze_Internal(&s_legacy);
+    if (stream_contains(s_legacy, "C4R:")) return false;
+
+    // 4. Legacy snapshot without C4R block: Unfreeze succeeds and preserves existing buffer.
+    Settings.C4 = TRUE;
     uint8 c4_legacy[0x2000];
     std::memset(c4_legacy, 0x5A, sizeof(c4_legacy));
-    if (UnfreezeBlock(&empty, "C4R", c4_legacy, 0x2000) != WRONG_FORMAT) return false;
+    Memory.C4RAM = c4_legacy;
+    s_legacy.pos = 0;
+    if (Unfreeze(&s_legacy) != SUCCESS) return false;
     return c4_legacy[0] == 0x5A && c4_legacy[0x1fff] == 0x5A;
 }
 
@@ -345,19 +405,18 @@ static bool test_c4_wireframe_terminates_on_all_ff() {
 
 static bool test_s9xsetc4_clamps_c4ram_and_guards_null() {
     using namespace c4emu_sut;
-    uint8 c4_buf[0x2000 + 64];
-    std::memset(c4_buf, 0xAA, sizeof(c4_buf));
-    Memory.C4RAM = c4_buf;
+    std::vector<uint8> c4_buf(0x2000 + 512, 0xAA);
+    Memory.C4RAM = c4_buf.data();
 
     // Request copy starting at 0x1ff0 with length 0x0100 -> must clamp to 0x10 bytes.
-    WRITE_WORD(c4_buf + 0x1f45, 0x6000 + 0x1ff0);
-    WRITE_WORD(c4_buf + 0x1f43, 0x0100);
+    WRITE_WORD(c4_buf.data() + 0x1f45, 0x6000 + 0x1ff0);
+    WRITE_WORD(c4_buf.data() + 0x1f43, 0x0100);
     uint8 src[0x100];
     std::memset(src, 0x55, sizeof(src));
     g_mem_ptr = src;
     S9xSetC4(0, 0x7f47);
     if (c4_buf[0x1ff0] != 0x55 || c4_buf[0x1fff] != 0x55) return false;
-    for (int i = 0x2000; i < 0x2000 + 64; i++) {
+    for (size_t i = 0x2000; i < c4_buf.size(); i++) {
         if (c4_buf[i] != 0xAA) return false;
     }
 

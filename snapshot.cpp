@@ -625,7 +625,7 @@ static void Freeze_Internal (STREAM stream)
     }
     sprintf (buffer, "%s:%04d\n", SNAPSHOT_MAGIC, SNAPSHOT_VERSION);
     WRITE_STREAM (buffer, strlen (buffer), stream);
-    sprintf (buffer, "NAM:%06d:%s%c", strlen (ROMFilename) + 1,
+    sprintf (buffer, "NAM:%06u:%s%c", (unsigned) (strlen (ROMFilename) + 1),
 	     ROMFilename, 0);
     WRITE_STREAM (buffer, strlen (buffer) + 1, stream);
     FreezeStruct (stream, "CPU", &CPU, SnapCPU, COUNT (SnapCPU));

@@ -70,10 +70,11 @@ def generate_extracted_headers(out_dir: Path) -> None:
 
     snap_src = (ROOT / "snapshot.cpp").read_text(encoding="utf-8", errors="replace")
     freeze_internal = extract_c_function(snap_src, r"static\s+void\s+Freeze_Internal\s*\(\s*STREAM\s+stream\s*\)\s*\{")
+    unfreeze = extract_c_function(snap_src, r"static\s+int\s+Unfreeze\s*\(\s*STREAM\s+stream\s*\)\s*\{")
     freeze_block = extract_c_function(snap_src, r"void\s+FreezeBlock\s*\(\s*STREAM\s+stream\s*,\s*const\s+char\s*\*name\s*,\s*uint8\s*\*block\s*,\s*int\s+size\s*\)\s*\{")
     unfreeze_block = extract_c_function(snap_src, r"int\s+UnfreezeBlock\s*\(\s*STREAM\s+stream\s*,\s*const\s+char\s*\*name\s*,\s*uint8\s*\*block\s*,\s*int\s+size\s*\)\s*\{")
     (out_dir / "snapshot_sut.inc").write_text(
-        freeze_block + "\n\n" + unfreeze_block + "\n\n" + freeze_internal + "\n", encoding="utf-8"
+        freeze_block + "\n\n" + unfreeze_block + "\n\n" + freeze_internal + "\n\n" + unfreeze + "\n", encoding="utf-8"
     )
 
     getset_src = (ROOT / "getset.h").read_text(encoding="utf-8", errors="replace")
