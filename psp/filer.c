@@ -563,7 +563,7 @@ int getFilePath(char *out,int can_exit) {
         }
 #endif
         else if(new_pad & PSP_CTRL_SELECT){ 
-        		if (nfiles > 0 && sel >= 0 && sel < nfiles && inputBox(s9xTYL_msg[ASK_DELETE])) {
+        		if (nfiles > 0 && sel >= 0 && sel < nfiles && strcmp(files[sel].d_name, "..") != 0 && inputBox(s9xTYL_msg[ASK_DELETE])) {
   						msgBoxLines(s9xTYL_msg[INFO_DELETING], 0);
   						snprintf(out, MAXPATH, "%s%s", path, files[sel].d_name);
 						snprintf(LastPath, MAXPATH, "%s", path);
