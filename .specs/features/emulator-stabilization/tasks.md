@@ -1141,9 +1141,11 @@ T41 → T42 → T43 → T44 → T45
 
 **Done when**:
 
-- [ ] `SC*`/`BPS*` sempre dentro de `[VRAM, VRAM + 0x8000)` e `LineData < 240`
-- [ ] Orçamento de vértices considera `clipcount`
-- [ ] Teste unitário de orçamento de vértices em `tests/test_psp_ui_regressions.cpp` (1 novo teste passa)
+- [x] `SC*`/`BPS*` sempre dentro de `[VRAM, VRAM + 0x8000)` e `LineData < 240`
+- [x] Orçamento de vértices considera `clipcount`
+- [x] Teste unitário de orçamento de vértices em `tests/test_psp_ui_regressions.cpp` (1 novo teste passa)
+
+**Status**: Done (verificado: `tests/run_host_tests.py` 63 passed, 0 failed; `gfx_psp_fix.o` compilado em `pspdev/pspdev:latest` sem erros nem warnings novos)
 
 **Tests**: unit
 **Gate**: Quick

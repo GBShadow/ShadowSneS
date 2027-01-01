@@ -232,6 +232,10 @@ def generate_extracted_headers(out_dir: Path) -> None:
         "\n\n".join([psp_vwrap, psp_voff, psp_lclamp]) + "\n", encoding="utf-8"
     )
 
+    gfx_psp_fix_src = (ROOT / "gfx_psp_fix.cpp").read_text(encoding="utf-8", errors="replace")
+    fix_budget = extract_c_function(gfx_psp_fix_src, r"static\s+inline\s+int\s+psp_obj_vertex_budget\s*\([^)]*\)\s*\{")
+    (out_dir / "gfx_psp_fix_sut.inc").write_text(fix_budget + "\n", encoding="utf-8")
+
 
 def build_unzip_objects(out_dir: Path) -> list[str]:
     """Compile real unzip.c and minimal zlib objects for host testing."""

@@ -698,6 +698,21 @@ static bool test_gfx_psp_vram_wrap_handles_large_scbase_and_line_clamp() {
     return psp_clamp_line_index(240) == 239 && psp_clamp_line_index(-1) == 0;
 }
 
+// --- T38: gfx_psp_fix.cpp OBJ vertex budget accounts for clipcount ---
+namespace gfx_psp_fix_sut {
+#include "gfx_psp_fix_sut.inc"
+} // namespace gfx_psp_fix_sut
+
+static bool test_gfx_psp_fix_obj_vertex_budget_includes_clipcount() {
+    using namespace gfx_psp_fix_sut;
+    // 16x16 sprite (2x2 tiles), 0 clip regions -> defaults to 1 clip, (2+1)*2*1 = 6 quads.
+    int b0 = psp_obj_vertex_budget(16, 0);
+    int b1 = psp_obj_vertex_budget(16, 1);
+    int b3 = psp_obj_vertex_budget(16, 3);
+    if (b0 != 6 || b1 != 6 || b3 != 18) return false;
+    return psp_obj_vertex_budget(0, 4) == 0 && psp_obj_vertex_budget(8, 2) == 4;
+}
+
 int main() {
     RUN_TEST(test_loadfname_without_extension_does_not_crash);
     RUN_TEST(test_getstate_closes_only_when_open_succeeds);
@@ -725,6 +740,7 @@ int main() {
     RUN_TEST(test_gfx_copy_scanlines_advances_src_and_dst);
     RUN_TEST(test_gfx_psp_vram_wrap_stays_in_0x8000_u16);
     RUN_TEST(test_gfx_psp_vram_wrap_handles_large_scbase_and_line_clamp);
+    RUN_TEST(test_gfx_psp_fix_obj_vertex_budget_includes_clipcount);
     std::printf("Total: %d passed, %d failed\n", g_tests_run - g_tests_failed, g_tests_failed);
     return g_tests_failed ? 1 : 0;
 }
