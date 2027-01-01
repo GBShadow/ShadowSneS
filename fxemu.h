@@ -91,6 +91,9 @@
 
 /* Types used by structures and code */
 #ifndef snes9x_types_defined
+#include "port.h"
+#endif
+#ifndef snes9x_types_defined
 #define snes9x_types_defined
 
 typedef unsigned char uint8;
