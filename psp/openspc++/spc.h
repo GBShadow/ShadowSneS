@@ -14,7 +14,7 @@ typedef signed short int16;
 //typedef signed int int32;
 #endif
 
-struct SIAPU
+struct OSPC_SIAPU
 {
 	uint8  *ExtendedPage;
 	uint32 Address;
@@ -35,7 +35,7 @@ typedef union
     uint16 W;
 } YAndA;
 
-struct SAPURegisters
+struct OSPC_SAPURegisters
 {
 	uint8  P;
 	YAndA YA;
@@ -57,8 +57,8 @@ private:
 
 	int cycles;
 
-	struct SIAPU IAPU;
-	struct SAPURegisters APURegisters;
+	struct OSPC_SIAPU IAPU;
+	struct OSPC_SAPURegisters APURegisters;
 
 	unsigned char PORTR[4], PORTW[4];
 
