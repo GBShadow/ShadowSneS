@@ -1113,9 +1113,11 @@ T41 → T42 → T43 → T44 → T45
 
 **Done when**:
 
-- [ ] Todos os ponteiros `SC*`/`BPS*` permanecem dentro de `[VRAM, VRAM + 0x8000)`
-- [ ] `sceGuGetMemory` checado antes de escrita e Mode 7 não lê `VRAM[65536]`
-- [ ] Teste unitário de wraparound VRAM em `tests/test_psp_ui_regressions.cpp` (2 novos testes passam)
+- [x] Todos os ponteiros `SC*`/`BPS*` permanecem dentro de `[VRAM, VRAM + 0x8000)`
+- [x] `sceGuGetMemory` checado antes de escrita e Mode 7 não lê `VRAM[65536]`
+- [x] Teste unitário de wraparound VRAM em `tests/test_psp_ui_regressions.cpp` (2 novos testes passam)
+
+**Status**: Done (verificado: `tests/run_host_tests.py` 62 passed, 0 failed; `gfx_psp.o` compilado em `pspdev/pspdev:latest` sem erros nem warnings novos)
 
 **Tests**: unit
 **Gate**: Quick

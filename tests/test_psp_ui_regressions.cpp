@@ -666,6 +666,38 @@ static bool test_gfx_copy_scanlines_advances_src_and_dst() {
            dst[16] == 0x33 && dst[23] == 0x33;
 }
 
+// --- T37: gfx_psp.cpp VRAM wraparound within 0x8000 uint16 elements ---
+namespace gfx_psp_sut {
+typedef unsigned char uint8;
+typedef unsigned short uint16;
+typedef unsigned int uint32;
+#include "gfx_psp_sut.inc"
+} // namespace gfx_psp_sut
+
+static bool test_gfx_psp_vram_wrap_stays_in_0x8000_u16() {
+    using namespace gfx_psp_sut;
+    alignas(16) uint8 vram[0x10000] = {};
+    uint16 *base = reinterpret_cast<uint16 *>(vram);
+    // SCBase near end of VRAM (0x7C00 u16s = 0xF800 bytes).
+    uint16 *sc0 = psp_vram_wrap_u16(vram, 0x7C00);
+    uint16 *sc1 = psp_vram_offset_u16(vram, sc0, 1024); // wraps to 0x0000
+    uint16 *sc2 = psp_vram_offset_u16(vram, sc1, 1024); // 0x0400
+    uint16 *sc3 = psp_vram_offset_u16(vram, sc2, 1024); // 0x0800
+    if (sc0 != base + 0x7C00) return false;
+    if (sc1 != base + 0x0000) return false;
+    if (sc2 != base + 0x0400) return false;
+    return sc3 == base + 0x0800;
+}
+
+static bool test_gfx_psp_vram_wrap_handles_large_scbase_and_line_clamp() {
+    using namespace gfx_psp_sut;
+    alignas(16) uint8 vram[0x10000] = {};
+    uint16 *base = reinterpret_cast<uint16 *>(vram);
+    uint16 *sc0 = psp_vram_wrap_u16(vram, 0x10400); // > 0x8000 u16s
+    if (sc0 != base + 0x0400) return false;
+    return psp_clamp_line_index(240) == 239 && psp_clamp_line_index(-1) == 0;
+}
+
 int main() {
     RUN_TEST(test_loadfname_without_extension_does_not_crash);
     RUN_TEST(test_getstate_closes_only_when_open_succeeds);
@@ -691,6 +723,8 @@ int main() {
     RUN_TEST(test_blitter_center_offset_no_underflow);
     RUN_TEST(test_gfx_clamp_line_index_bounds);
     RUN_TEST(test_gfx_copy_scanlines_advances_src_and_dst);
+    RUN_TEST(test_gfx_psp_vram_wrap_stays_in_0x8000_u16);
+    RUN_TEST(test_gfx_psp_vram_wrap_handles_large_scbase_and_line_clamp);
     std::printf("Total: %d passed, %d failed\n", g_tests_run - g_tests_failed, g_tests_failed);
     return g_tests_failed ? 1 : 0;
 }

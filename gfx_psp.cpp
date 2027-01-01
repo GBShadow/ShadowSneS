@@ -98,6 +98,24 @@ extern uint8 Depths[8][4];
 extern uint8 BGSizes [2];
 
 extern NormalTileRendererPSP DrawTilePtr;
+
+static inline uint16 *psp_vram_wrap_u16(uint8 *vram_base, uint32 u16_offset)
+{
+	return (uint16 *)(vram_base + ((u16_offset & 0x7FFFU) << 1));
+}
+
+static inline uint16 *psp_vram_offset_u16(uint8 *vram_base, const uint16 *base, uint32 delta_u16)
+{
+	uint32 off = (uint32)(base - (const uint16 *)vram_base);
+	return psp_vram_wrap_u16(vram_base, off + delta_u16);
+}
+
+static inline uint32 psp_clamp_line_index(int y)
+{
+	if (y < 0) return 0;
+	if (y >= 240) return 239;
+	return (uint32)y;
+}
 extern ClippedTileRendererPSP DrawClippedTilePtr;
 extern NormalTileRendererPSP DrawHiResTilePtr;
 extern ClippedTileRendererPSP DrawHiResClippedTilePtr;
@@ -654,23 +672,16 @@ void pspDrawBackgroundMosaic (uint32 BGMode, uint32 bg, uint8 Z1, uint8 Z2) {
   if (BGMode == 0) GPUPack.BG.StartPalette = bg << 5;
   else GPUPack.BG.StartPalette = 0;
     
-  SC0 = (uint16 *) &VRAM[PPUPack.PPU.BG[bg].SCBase << 1];
+  SC0 = psp_vram_wrap_u16(VRAM, PPUPack.PPU.BG[bg].SCBase);
 
-  if (PPUPack.PPU.BG[bg].SCSize & 1) SC1 = SC0 + 1024;
+  if (PPUPack.PPU.BG[bg].SCSize & 1) SC1 = psp_vram_offset_u16(VRAM, SC0, 1024);
   else SC1 = SC0;
 
-	if((SC1-(unsigned short*)VRAM)>0x10000) SC1-=0x10000;
-
-  if (PPUPack.PPU.BG[bg].SCSize & 2) SC2 = SC1 + 1024;
+  if (PPUPack.PPU.BG[bg].SCSize & 2) SC2 = psp_vram_offset_u16(VRAM, SC1, 1024);
   else SC2 = SC0;
 
-	if((SC2-(unsigned short*)VRAM)>0x10000) SC2-=0x10000;
-
-
-  if (PPUPack.PPU.BG[bg].SCSize & 1) SC3 = SC2 + 1024;
+  if (PPUPack.PPU.BG[bg].SCSize & 1) SC3 = psp_vram_offset_u16(VRAM, SC2, 1024);
   else SC3 = SC2;
-
-	if((SC3-(unsigned short*)VRAM)>0x10000) SC3-=0x10000;
 
   uint32 Lines;
   uint32 OffsetMask;
@@ -685,12 +696,13 @@ void pspDrawBackgroundMosaic (uint32 BGMode, uint32 bg, uint8 Z1, uint8 Z2) {
   }
 
   for (uint32 Y = GPUPack.GFX.StartY; Y <= GPUPack.GFX.EndY; Y += Lines) {
-		uint32 VOffset = LineData [Y].BG[bg].VOffset;
-		uint32 HOffset = LineData [Y].BG[bg].HOffset;
+		uint32 clampedY = psp_clamp_line_index((int)Y);
+		uint32 VOffset = LineData [clampedY].BG[bg].VOffset;
+		uint32 HOffset = LineData [clampedY].BG[bg].HOffset;
 		uint32 MosaicOffset = Y % PPUPack.PPU.Mosaic;
 
-		for (Lines = 1; Lines < PPUPack.PPU.Mosaic - MosaicOffset; Lines++)
-	    if ((VOffset != LineData [Y + Lines].BG[bg].VOffset) || (HOffset != LineData [Y + Lines].BG[bg].HOffset)) break;
+		for (Lines = 1; Lines < PPUPack.PPU.Mosaic - MosaicOffset && (clampedY + Lines) < 240; Lines++)
+	    if ((VOffset != LineData [clampedY + Lines].BG[bg].VOffset) || (HOffset != LineData [clampedY + Lines].BG[bg].HOffset)) break;
 	
 		uint32 MosaicLine = VOffset + Y - MosaicOffset;
 
@@ -842,33 +854,27 @@ void pspDrawBackgroundMode5 (uint32 /* BGMODE */, uint32 bg, uint8 Z1, uint8 Z2)
 	
     
 
-	SC0 = (uint16 *) &VRAM[PPUPack.PPU.BG[bg].SCBase << 1];
-  if ((PPUPack.PPU.BG[bg].SCSize & 1)) SC1 = SC0 + 1024;
+	SC0 = psp_vram_wrap_u16(VRAM, PPUPack.PPU.BG[bg].SCBase);
+  if ((PPUPack.PPU.BG[bg].SCSize & 1)) SC1 = psp_vram_offset_u16(VRAM, SC0, 1024);
   else SC1 = SC0;
 
-	if((SC1-(unsigned short*)VRAM)>0x10000) SC1=(uint16*)&VRAM[(((uint8*)SC1)-VRAM)%0x10000];
-
-	if ((PPUPack.PPU.BG[bg].SCSize & 2)) SC2 = SC1 + 1024;
+	if ((PPUPack.PPU.BG[bg].SCSize & 2)) SC2 = psp_vram_offset_u16(VRAM, SC1, 1024);
 	else SC2 = SC0;
 
-	if((SC2-(unsigned short*)VRAM)>0x10000) SC2=(uint16*)&VRAM[(((uint8*)SC2)-VRAM)%0x10000];
-
-	if ((PPUPack.PPU.BG[bg].SCSize & 1)) SC3 = SC2 + 1024;
+	if ((PPUPack.PPU.BG[bg].SCSize & 1)) SC3 = psp_vram_offset_u16(VRAM, SC2, 1024);
 	else SC3 = SC2;
-    
-	if((SC3-(unsigned short*)VRAM)>0x10000) SC3=(uint16*)&VRAM[(((uint8*)SC3)-VRAM)%0x10000];
 
 
 	int Lines;
   int endy = GPUPack.GFX.EndY;
 
   for (int Y = GPUPack.GFX.StartY; Y <= endy; Y += Lines) {
-		int y = Y;
+		int y = (int)psp_clamp_line_index(Y);
 		uint32 VOffset = LineData [y].BG[bg].VOffset;
 		uint32 HOffset = LineData [y].BG[bg].HOffset;
 		int VirtAlign = (Y + VOffset) & 7;
 	
-		for (Lines = 1; Lines < 8 - VirtAlign; Lines++)
+		for (Lines = 1; Lines < 8 - VirtAlign && (y + Lines) < 240; Lines++)
 	    if ((VOffset != LineData [y + Lines].BG[bg].VOffset) || (HOffset != LineData [y + Lines].BG[bg].HOffset)) break;
 
 		HOffset <<= 1;
@@ -1152,20 +1158,16 @@ pgPrintBG(0,10,0xffff,str);
   if (BGMode == 0) GPUPack.BG.StartPalette = bg << 5;
   else GPUPack.BG.StartPalette = 0;
 	                				
-	SC0 = (uint16 *) &VRAM[PPUPack.PPU.BG[bg].SCBase << 1];
+	SC0 = psp_vram_wrap_u16(VRAM, PPUPack.PPU.BG[bg].SCBase);
 
-  if (PPUPack.PPU.BG[bg].SCSize & 1) SC1 = SC0 + 1024;
+  if (PPUPack.PPU.BG[bg].SCSize & 1) SC1 = psp_vram_offset_u16(VRAM, SC0, 1024);
   else SC1 = SC0;
-  
-  if(SC1>=(unsigned short*)(VRAM+0x10000))		SC1=(uint16*)&VRAM[((uint8*)SC1-&VRAM[0])%0x10000];
 
-  if (PPUPack.PPU.BG[bg].SCSize & 2) SC2 = SC1 + 1024;
+  if (PPUPack.PPU.BG[bg].SCSize & 2) SC2 = psp_vram_offset_u16(VRAM, SC1, 1024);
   else SC2 = SC0;
 
-  if (PPUPack.PPU.BG[bg].SCSize & 1) SC3 = SC2 + 1024;
+  if (PPUPack.PPU.BG[bg].SCSize & 1) SC3 = psp_vram_offset_u16(VRAM, SC2, 1024);
 	else SC3 = SC2;
-	
-	if((SC3-(unsigned short*)VRAM)>0x10000)		SC3-=0x10000;
     
   int Lines;
   int OffsetMask;
@@ -1180,12 +1182,13 @@ pgPrintBG(0,10,0xffff,str);
   }
 
   for (uint32 Y = GPUPack.GFX.StartY; Y <= GPUPack.GFX.EndY; Y += Lines) {
-		uint32 VOffset = LineData [Y].BG[bg].VOffset;
-		uint32 HOffset = LineData [Y].BG[bg].HOffset;
+		uint32 clampedY = psp_clamp_line_index((int)Y);
+		uint32 VOffset = LineData [clampedY].BG[bg].VOffset;
+		uint32 HOffset = LineData [clampedY].BG[bg].HOffset;
 		int VirtAlign = (Y + VOffset) & 7;
 	
-		for (Lines = 1; Lines < 8 - VirtAlign; Lines++)
-	    if ((VOffset != LineData [Y + Lines].BG[bg].VOffset) ||	(HOffset != LineData [Y + Lines].BG[bg].HOffset)) break;
+		for (Lines = 1; Lines < 8 - VirtAlign && (clampedY + Lines) < 240; Lines++)
+	    if ((VOffset != LineData [clampedY + Lines].BG[bg].VOffset) ||	(HOffset != LineData [clampedY + Lines].BG[bg].HOffset)) break;
 
 		if (Y + Lines > GPUPack.GFX.EndY) Lines = GPUPack.GFX.EndY + 1 - Y;
 
@@ -1682,6 +1685,7 @@ info(32,3,"color win main   ");
 				sceGuDepthMask(GU_TRUE);				
 				sceGuTexImage(0,256,256,256,(u8*)(0x44000000+512*272*2*2+256*240*2+0*256*256*2));				
 				_vertices = (struct Vertex*)sceGuGetMemory(4*2 * sizeof(struct Vertex));
+				if (_vertices) {
     		_vertices_ptr=_vertices;
     		for (i=0;i<256;i+=64){
     			_vertices_ptr->u = i; _vertices_ptr->v = starty;
@@ -1691,7 +1695,8 @@ info(32,3,"color win main   ");
 					_vertices_ptr->x = i+64; _vertices_ptr->y = endy+1;_vertices_ptr->z = 0;
 					_vertices_ptr++;
 				}    		
-				sceGuDrawArray(GU_SPRITES,GU_TEXTURE_16BIT|GU_VERTEX_16BIT|GU_TRANSFORM_2D,2*4,0,_vertices);												
+				sceGuDrawArray(GU_SPRITES,GU_TEXTURE_16BIT|GU_VERTEX_16BIT|GU_TRANSFORM_2D,2*4,0,_vertices);
+				}												
 	 			sceGuEnable(GU_ALPHA_TEST);	 				 			
 	 			sceGuDepthFunc(GU_GREATER);
 				sceGuDepthMask(GU_FALSE);
@@ -1758,6 +1763,7 @@ info(32,3,"no color win main");
 	  
 	  
 		_vertices = (struct Vertex*)sceGuGetMemory(4*2 * sizeof(struct Vertex));
+		if (_vertices) {
     _vertices_ptr=_vertices;
     for (i=0;i<256;i+=64){
     	_vertices_ptr->u = i; _vertices_ptr->v = starty;
@@ -1768,6 +1774,7 @@ info(32,3,"no color win main");
 		_vertices_ptr++;
 		}		    
 		sceGuDrawArray(GU_SPRITES,GU_TEXTURE_16BIT|GU_VERTEX_16BIT|GU_TRANSFORM_2D,2*4,0,_vertices);
+		}
 #ifndef RELEASE
 		if (SUB_OR_ADD(5)) {
 info(32,5,"sub added to back    ");	  
@@ -1978,50 +1985,39 @@ void pspDrawBackgroundOffset (uint32 BGMode, uint32 bg, uint8 Z1, uint8 Z2)
 
     GPUPack.BG.StartPalette = 0;
 
-    BPS0 = (uint16 *) &VRAM[PPUPack.PPU.BG[2].SCBase << 1];
+    BPS0 = psp_vram_wrap_u16(VRAM, PPUPack.PPU.BG[2].SCBase);
 
     if (PPUPack.PPU.BG[2].SCSize & 1)
-	BPS1 = BPS0 + 1024;
+	BPS1 = psp_vram_offset_u16(VRAM, BPS0, 1024);
     else
 	BPS1 = BPS0;
 
     if (PPUPack.PPU.BG[2].SCSize & 2)
-	BPS2 = BPS1 + 1024;
+	BPS2 = psp_vram_offset_u16(VRAM, BPS1, 1024);
     else
 	BPS2 = BPS0;
 
     if (PPUPack.PPU.BG[2].SCSize & 1)
-	BPS3 = BPS2 + 1024;
+	BPS3 = psp_vram_offset_u16(VRAM, BPS2, 1024);
     else
 	BPS3 = BPS2;
 
-    SC0 = (uint16 *) &VRAM[PPUPack.PPU.BG[bg].SCBase << 1];
+    SC0 = psp_vram_wrap_u16(VRAM, PPUPack.PPU.BG[bg].SCBase);
 
     if (PPUPack.PPU.BG[bg].SCSize & 1)
-	SC1 = SC0 + 1024;
+	SC1 = psp_vram_offset_u16(VRAM, SC0, 1024);
     else
 	SC1 = SC0;
 
-	if((SC1-(unsigned short*)VRAM)>0x10000)
-		SC1-=0x10000;
-
-
     if (PPUPack.PPU.BG[bg].SCSize & 2)
-	SC2 = SC1 + 1024;
+	SC2 = psp_vram_offset_u16(VRAM, SC1, 1024);
     else
 	SC2 = SC0;
 
-	if((SC2-(unsigned short*)VRAM)>0x10000)
-		SC2-=0x10000;
-
-
     if (PPUPack.PPU.BG[bg].SCSize & 1)
-	SC3 = SC2 + 1024;
+	SC3 = psp_vram_offset_u16(VRAM, SC2, 1024);
     else
 	SC3 = SC2;
-
-	if((SC3-(unsigned short*)VRAM)>0x10000)
-		SC3-=0x10000;
 
 
     /*static const */int Lines = 1;
@@ -2315,17 +2311,17 @@ void pspDrawBGMode7Background16 (uint8 *Screen, int bg)
 		unsigned short color;
 		short x, y, z;
 	};
-	struct Vertex2* vertices = (struct Vertex2*)sceGuGetMemory(256 * sizeof(struct Vertex2));
-	uint8* vp=VRAM+1;
 	for(int y=0;y<256;y++)
 	{
+		struct Vertex2* vertices = (struct Vertex2*)sceGuGetMemory(256 * sizeof(struct Vertex2));
+		if (!vertices) break;
+		uint32 row_base = (uint32)(y * 256 + 1);
 		for (int x = 0;x<256;x++)
 		{
 			vertices[x].x=x;vertices[x].y=y;vertices[x].z=Mode7Depths[0];
-			vertices[x].color=IPPU.ScreenColors[vp[x]];
+			vertices[x].color=IPPU.ScreenColors[VRAM[(row_base + (uint32)x) & 0xFFFFU]];
 		}
 		sceGuDrawArray(GU_POINTS/*GU_SPRITES*/,GU_VERTEX_16BIT|GU_TRANSFORM_2D|GU_COLOR_5551 ,256,0,vertices);	
-		vp+=256;
 	}
 #elif 0
 	u16* video_buffer=(u16*)(0x04000000 + VRAM /*+ 1*/);
