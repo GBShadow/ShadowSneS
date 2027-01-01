@@ -1,3 +1,4 @@
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -276,6 +277,30 @@ static bool test_setpcbase_c4_guards_null_base() {
     return CPU.PCBase == fake_c4 && CPU.PC == fake_c4 + 0x7f40;
 }
 
+// --- T13: c4.cpp C4Op0D division-by-zero guard ---
+namespace c4_sut {
+static int16 C41FXVal = 0;
+static int16 C41FYVal = 0;
+static int16 C41FDistVal = 0;
+static double tanval = 0.0;
+#include "c4_sut.inc"
+} // namespace c4_sut
+
+static bool test_c4op0d_handles_zero_vector() {
+    using namespace c4_sut;
+    C41FXVal = 0;
+    C41FYVal = 0;
+    C41FDistVal = 100;
+    C4Op0D();
+    if (C41FXVal != 0 || C41FYVal != 0 || tanval != 0.0) return false;
+    // Non-zero vector continues to scale properly.
+    C41FXVal = 30;
+    C41FYVal = 40;
+    C41FDistVal = 50;
+    C4Op0D();
+    return C41FXVal == 29 && C41FYVal == 39;
+}
+
 int main() {
     RUN_TEST(test_mainloop_syncs_pcw_when_pcbase_valid);
     RUN_TEST(test_mainloop_guards_null_pcbase);
@@ -284,6 +309,7 @@ int main() {
     RUN_TEST(test_unfreezeblock_rejects_non_positive_len);
     RUN_TEST(test_setpcbase_spc7110_updates_pc);
     RUN_TEST(test_setpcbase_c4_guards_null_base);
+    RUN_TEST(test_c4op0d_handles_zero_vector);
     std::printf("Total: %d passed, %d failed\n", g_tests_run - g_tests_failed, g_tests_failed);
     return g_tests_failed ? 1 : 0;
 }

@@ -442,9 +442,11 @@ T41 → T42 → T43 → T44 → T45
 
 **Done when**:
 
-- [ ] `vi2f.t` usa registrador destino não sobreposto ao operando fonte nas duas funções
-- [ ] `C4Op0D` evita divisão por zero quando `C41FXVal == 0 && C41FYVal == 0`
-- [ ] Teste unitário em `tests/test_core_regressions.cpp` valida `C4Op0D(0, 0)` (1 novo teste passa)
+- [x] `vi2f.t` usa registrador destino não sobreposto ao operando fonte nas duas funções
+- [x] `C4Op0D` evita divisão por zero quando `C41FXVal == 0 && C41FYVal == 0`
+- [x] Teste unitário em `tests/test_core_regressions.cpp` valida `C4Op0D(0, 0)` (1 novo teste passa)
+
+**Status**: Done (verificado: `tests/run_host_tests.py` 13 passed, 0 failed; `c4.o` compilado em `pspdev/pspdev:latest` sem erros nem warnings)
 
 **Tests**: unit
 **Gate**: Quick

@@ -215,10 +215,10 @@ void C4TransfWireFrame (void)
 	                  "vcos.t C010, C000\n"
 	                  "vsin.t C000, C000\n");
 
-	__asm__ volatile ("mtv    %0, S020\n" :: "r"((int)C4WFXVal));
-	__asm__ volatile ("mtv    %0, S021\n" :: "r"((int)C4WFYVal));
-	__asm__ volatile ("mtv    %0, S022\n" :: "r"((int)C4WFZVal - 0x95));
-	__asm__ volatile ("vi2f.t C021, C020, 0\n");
+	__asm__ volatile ("mtv    %0, S030\n" :: "r"((int)C4WFXVal));
+	__asm__ volatile ("mtv    %0, S031\n" :: "r"((int)C4WFYVal));
+	__asm__ volatile ("mtv    %0, S032\n" :: "r"((int)C4WFZVal - 0x95));
+	__asm__ volatile ("vi2f.t C021, C030, 0\n");
 
 	__asm__ volatile (// Rotate X
 	                  "vdot.p S020, C022, R000\n"
@@ -285,10 +285,10 @@ void C4TransfWireFrame2 (void)
                       "vcos.t C010, C000\n"
                       "vsin.t C000, C000\n");
 
-    __asm__ volatile ("mtv    %0, S020\n" :: "r"((int)C4WFXVal));
-    __asm__ volatile ("mtv    %0, S021\n" :: "r"((int)C4WFYVal));
-    __asm__ volatile ("mtv    %0, S022\n" :: "r"((int)C4WFZVal));
-    __asm__ volatile ("vi2f.t C021, C020, 0\n");
+    __asm__ volatile ("mtv    %0, S030\n" :: "r"((int)C4WFXVal));
+    __asm__ volatile ("mtv    %0, S031\n" :: "r"((int)C4WFYVal));
+    __asm__ volatile ("mtv    %0, S032\n" :: "r"((int)C4WFZVal));
+    __asm__ volatile ("vi2f.t C021, C030, 0\n");
 
     __asm__ volatile (// Rotate X
                       "vdot.p S020, C022, R000\n"
@@ -410,6 +410,12 @@ void C4Op0D (void)
 #else
 	tanval = sqrt((double) C41FYVal * C41FYVal + (double) C41FXVal * C41FXVal);
 #endif
+	if (!(tanval > 0))
+	{
+		C41FYVal = 0;
+		C41FXVal = 0;
+		return;
+	}
 	tanval = C41FDistVal / tanval;
 	C41FYVal = (int16) (C41FYVal * tanval * 0.99);
 	C41FXVal = (int16) (C41FXVal * tanval * 0.98);
