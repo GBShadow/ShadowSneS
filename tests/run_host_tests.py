@@ -191,6 +191,10 @@ def generate_extracted_headers(out_dir: Path) -> None:
     pg_idx_fn = extract_c_function(pg_src, r"static\s+long\s+pg_sjis_to_zenkaku_index\s*\([^)]*\)\s*\{")
     (out_dir / "pg_sut.inc").write_text(pg_idx_fn + "\n", encoding="utf-8")
 
+    ui_src = (ROOT / "psp" / "psp_ui.c").read_text(encoding="utf-8", errors="replace")
+    ui_fmt_fn = extract_c_function(ui_src, r"static\s+void\s+ui_format_code_box\s*\([^)]*\)\s*\{")
+    (out_dir / "psp_ui_sut.inc").write_text(ui_fmt_fn + "\n", encoding="utf-8")
+
 
 def build_unzip_objects(out_dir: Path) -> list[str]:
     """Compile real unzip.c and minimal zlib objects for host testing."""

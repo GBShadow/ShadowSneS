@@ -461,6 +461,22 @@ static bool test_pg_sjis_lookup_rejects_font404_and_oob() {
     return pg_sjis_to_zenkaku_index(0x81, 0x40, 8000) == 0;
 }
 
+// --- T31: psp/psp_ui.c InputCodeBox formatting without overlapping sprintf ---
+namespace psp_ui_sut {
+#include "psp_ui_sut.inc"
+} // namespace psp_ui_sut
+
+static bool test_psp_ui_format_code_box_mask() {
+    using namespace psp_ui_sut;
+    char out[256] = {};
+    char cursor[64] = {};
+    int line = -1;
+    ui_format_code_box(out, sizeof(out), cursor, sizeof(cursor),
+                       "Enter Code", "PAR: %X%X%X%X-%9%9", "ABCD12", 2, 1, &line);
+    if (line != 2) return false;
+    return std::strcmp(out, "Enter Code\n\nPAR: ABCD-12\n       ^    \n") == 0;
+}
+
 int main() {
     RUN_TEST(test_loadfname_without_extension_does_not_crash);
     RUN_TEST(test_getstate_closes_only_when_open_succeeds);
@@ -476,6 +492,7 @@ int main() {
     RUN_TEST(test_menu_pick_music_zero_tracks);
     RUN_TEST(test_menu_pick_music_one_track);
     RUN_TEST(test_pg_sjis_lookup_rejects_font404_and_oob);
+    RUN_TEST(test_psp_ui_format_code_box_mask);
     std::printf("Total: %d passed, %d failed\n", g_tests_run - g_tests_failed, g_tests_failed);
     return g_tests_failed ? 1 : 0;
 }

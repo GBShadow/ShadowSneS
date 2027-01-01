@@ -24,14 +24,17 @@ void msgBox(const char *msg,int delay_vblank) {
 	int len;
 	char str[60];
 	
+	if (!msg) return;
 	pgCopyScreen();
 	
-	memcpy(str,msg,50);
-	str[50]=0;
 	len=strlen(msg);
-	if (len>=50) {
-		str[50-3]=str[50-2]=str[50-1]='.';
-		len=49;
+	if (len >= 50) {
+		memcpy(str, msg, 47);
+		str[47] = str[48] = str[49] = '.';
+		str[50] = 0;
+		len = 49;
+	} else {
+		memcpy(str, msg, (size_t)len + 1);
 	}
 	len*=8;
 
@@ -52,7 +55,7 @@ int msgBoxLines(const char *msg,int delay_vblank) {
 	int len,width;
 	unsigned char c;
 	char str[256];
-	int i,j,x,y,lines,ret;
+	int i,j,x,y,lines,ret=0;
 	
 	if (!msg) return -1;
   if (!(msg[0])) return -1;
@@ -112,7 +115,7 @@ static int msgBoxLinesRaw(const char *msg,int rev_line) {
 	unsigned int len,width;
 	unsigned char c;
 	char str[256];
-	int i,j,x,y,lines,ret;
+	int i,j,x,y,lines,ret=0;
 
 	if (!msg) return -1;
 	if (!msg[0]) return -1;
@@ -328,6 +331,60 @@ static char msgCodeBox[2048];
 static char newCode[256];
 static char newFmt[256];
 static char tmpstr[100];
+
+static void ui_format_code_box(char *out, size_t out_size, char *cursor_buf, size_t cursor_size,
+                               const char *msg, const char *fmt, const char *code,
+                               int sel, int show_cursor, int *out_line) {
+	size_t pos = 0, cpos = 0;
+	int i = 0, c = 0, j = 0, line = 0;
+	int written;
+
+	if (!out || out_size == 0) return;
+	if (cursor_buf && cursor_size > 0) cursor_buf[0] = '\0';
+
+	written = snprintf(out, out_size, "%s\n\n", msg ? msg : "");
+	if (written > 0) {
+		pos = (size_t)written < out_size ? (size_t)written : out_size - 1;
+	}
+	for (i = 0; out[i]; i++) {
+		if (out[i] == '\n') line++;
+	}
+
+	i = 0;
+	while (fmt && fmt[i]) {
+		char ch = fmt[i];
+		int is_slot = 0;
+		if (c == 0) {
+			if (ch == '%') {
+				c = 1;
+				i++;
+				continue;
+			}
+		} else {
+			if (strchr("Aa9X", ch) && code && code[j]) {
+				ch = code[j];
+				is_slot = 1;
+			}
+			c = 0;
+		}
+
+		if (pos + 1 < out_size) {
+			out[pos++] = ch;
+		}
+		if (cursor_buf && cpos + 1 < cursor_size) {
+			cursor_buf[cpos++] = (is_slot && j == sel && show_cursor) ? '^' : ' ';
+		}
+		if (is_slot) j++;
+		i++;
+	}
+	if (cursor_buf && cursor_size > 0) cursor_buf[cpos] = '\0';
+	out[pos] = '\0';
+	if (pos + 1 < out_size) {
+		snprintf(out + pos, out_size - pos, "\n%s\n", (cursor_buf && cursor_size > 0) ? cursor_buf : "");
+	}
+	if (out_line) *out_line = line;
+}
+
 int InputCodeBox(const char *msg,const char *fmt,char *code) {
 	int i,c,j,l;
 	int cpt = 0;
@@ -374,40 +431,8 @@ int InputCodeBox(const char *msg,const char *fmt,char *code) {
 	  pgWaitV();
 
 		//build the message to display
-
-
-		sprintf(msgCodeBox,"%s\n\n",msg);
-
-		//put in l the line where the code will be input
-		l=0;i=0; while (msgCodeBox[i]) {if (msgCodeBox[i]=='\n') l++; i++;}
-
-
-
-		//this is NOT optimized :p
-		tmpstr[0]=0;
-		i=0;c=0;j=0;
-		while (fmt[i]) {
-			if (c==0) {
-				if (fmt[i]=='%') c=1;
-				else {
-					sprintf(msgCodeBox,"%s%c",msgCodeBox,fmt[i]);
-					strcat(tmpstr," ");
-				}
-			} else if (c==1) {
-				if (strchr("Aa9X",fmt[i])) {
-					sprintf(msgCodeBox,"%s%c",msgCodeBox,newCode[j]);
-					if ((j==sel)&&(cpt>>3)&1) strcat(tmpstr,"^");
-					else strcat(tmpstr," ");
-					j++;
-				} else {
-					sprintf(msgCodeBox,"%s%c",msgCodeBox,fmt[i]);
-					strcat(tmpstr," ");
-				}
-				c=0;
-			}
-			i++;
-		}
-		sprintf(msgCodeBox,"%s\n%s\n",msgCodeBox,tmpstr);
+		ui_format_code_box(msgCodeBox, sizeof(msgCodeBox), tmpstr, sizeof(tmpstr),
+		                   msg, fmt, newCode, sel, ((cpt >> 3) & 1), &l);
 
 		//display it
 		i = msgBoxLinesRaw(msgCodeBox,l);
@@ -448,6 +473,7 @@ int InputCodeBox(const char *msg,const char *fmt,char *code) {
 
 void psp_showProgressBar(int pos,int len) {
 	int i;
+	if (len <= 0) return;
 	i=240-100+(len-pos)*230/len;
 	if (i>240+100) i=240+100;
 	//pgCopyScreen();

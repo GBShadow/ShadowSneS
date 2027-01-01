@@ -945,8 +945,10 @@ T41 → T42 → T43 → T44 → T45
 
 **Done when**:
 
-- [ ] `cppcheck` reporta `0` `sprintfOverlappingData` e `0` `uninitvar` em `psp/psp_ui.c`
-- [ ] Teste unitário em `tests/test_psp_ui_regressions.cpp` valida formatação de máscara `InputCodeBox` (1 novo teste passa)
+- [x] `cppcheck` reporta `0` `sprintfOverlappingData` e `0` `uninitvar` em `psp/psp_ui.c`
+- [x] Teste unitário em `tests/test_psp_ui_regressions.cpp` valida formatação de máscara `InputCodeBox` (1 novo teste passa)
+
+**Status**: Done (verificado: `tests/run_host_tests.py` 51 passed, 0 failed; `cppcheck` 0 avisos em `psp/psp_ui.c`; `psp/psp_ui.o` compilado em `pspdev/pspdev:latest` sem erros nem warnings)
 
 **Tests**: unit
 **Gate**: Static
