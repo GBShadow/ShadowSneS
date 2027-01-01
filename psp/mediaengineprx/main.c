@@ -83,14 +83,14 @@ extern int sceSysregMeResetDisable371();
 extern int sceSysregMeBusClockEnable371();
 extern int sceSysregMeBusClockDisable371();
 extern int sceSysregAvcResetEnable();
-extern int sceMeBootStart();
-extern int sceMeBootStart371();
-extern int sceMeBootStart380();
-extern int sceMeBootStart395();
-extern int sceMeBootStart500();
-extern int sceMeBootStart620();
-extern int sceMeBootStart635();
-extern int sceMeBootStart660();
+extern int sceMeBootStart(int);
+extern int sceMeBootStart371(int);
+extern int sceMeBootStart380(int);
+extern int sceMeBootStart395(int);
+extern int sceMeBootStart500(int);
+extern int sceMeBootStart620(int);
+extern int sceMeBootStart635(int);
+extern int sceMeBootStart660(int);
 /*
  * cache functions
  *
@@ -244,17 +244,17 @@ void KillME(volatile struct me_struct *mei, int devkitVersion)
 	}
 
 	mei->init = 0;
-	if (devkitVersion == 0x03070110){
-		sceSysregVmeResetEnable371();	
-		sceSysregAvcResetEnable371();	
-		sceSysregMeResetEnable371();
-		sceSysregMeBusClockDisable371();
-	}
-	else{
+	if (devkitVersion < 0x03070110){
 		sceSysregVmeResetEnable();	
 		sceSysregAvcResetEnable();	
 		sceSysregMeResetEnable();	
 		sceSysregMeBusClockDisable();
+	}
+	else{
+		sceSysregVmeResetEnable371();	
+		sceSysregAvcResetEnable371();	
+		sceSysregMeResetEnable371();
+		sceSysregMeBusClockDisable371();
 	}
 
 	pspSdkSetK1(k1);
@@ -264,6 +264,14 @@ void ResetME(int devkitVersion){
 	unsigned int k1 = pspSdkSetK1(0);
 	int *meStarted;
 	int ret;
+
+	if (!mod){
+		mod = (SceModule2 *)sceKernelFindModuleByName("sceMeCodecWrapper");
+		if (!mod){
+			pspSdkSetK1(k1);
+			return;
+		}
+	}
 	if (devkitVersion < 0x03070000){
 		meStarted = (int*)(mod->text_addr+0x00002C5C);//352
 		*meStarted = 0;
@@ -317,7 +325,7 @@ void ResetME(int devkitVersion){
 }
 int module_start(SceSize args, void *argp)
 {
-	mod = sceKernelFindModuleByName("sceMeCodecWrapper");
+	mod = (SceModule2 *)sceKernelFindModuleByName("sceMeCodecWrapper");
 	return 0;
 }
 

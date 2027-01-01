@@ -1310,9 +1310,11 @@ T41 → T42 → T43 → T44 → T45
 
 **Done when**:
 
-- [ ] `ResetME()` retorna erro seguro se `sceMeCodecWrapper` não for encontrado
-- [ ] `KillME()` usa mesma condição `< 0x03070110` de `InitME()`
-- [ ] Build `make me` e `psp/mediaengineprx` sem erros
+- [x] `ResetME()` retorna erro seguro se `sceMeCodecWrapper` não for encontrado
+- [x] `KillME()` usa mesma condição `< 0x03070110` de `InitME()`
+- [x] Build `make me` e `psp/mediaengineprx` sem erros
+
+**Status**: Done (verificado: `psp/mediaengineprx/main.o` e `psp/MediaEngine.o` compilados em `pspdev/pspdev:latest` sem erros; protótipos `sceMeBootStart*(int)` e cast `(SceModule2 *)` ajustados para GCC 15.2.0; ramos de `KillME()` alinhados com `InitME()`)
 
 **Tests**: none
 **Gate**: Build
