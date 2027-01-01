@@ -1001,8 +1001,10 @@ T41 → T42 → T43 → T44 → T45
 
 **Done when**:
 
-- [ ] `cppcheck` reporta `0` `nullPointerOutOfMemory` em `psp/imageio.c`
-- [ ] Teste unitário em `tests/test_psp_ui_regressions.cpp` valida BMP com `biClrUsed == 1000` e dimensões inválidas (2 novos testes passam)
+- [x] `cppcheck` reporta `0` `nullPointerOutOfMemory` em `psp/imageio.c`
+- [x] Teste unitário em `tests/test_psp_ui_regressions.cpp` valida BMP com `biClrUsed == 1000` e dimensões inválidas (2 novos testes passam)
+
+**Status**: Done (verificado: `tests/run_host_tests.py` 55 passed, 0 failed; `cppcheck` 0 avisos em `psp/imageio.c`; `psp/imageio.o` compilado em `pspdev/pspdev:latest` sem erros nem warnings)
 
 **Tests**: unit
 **Gate**: Static

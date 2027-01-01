@@ -504,6 +504,90 @@ static bool test_decrypt_long_key_truncates_at_32() {
     return std::memcmp(out1, out2, sizeof(src)) == 0;
 }
 
+// --- T33: psp/imageio.c BMP header validation, biClrUsed clamp and alloc ---
+namespace imageio_sut {
+#include "psp/imageio.h"
+typedef unsigned char BYTE;
+typedef unsigned DWORD;
+typedef int LONG;
+typedef unsigned short WORD;
+typedef struct tagRGBQUAD {
+    BYTE rgbBlue;
+    BYTE rgbGreen;
+    BYTE rgbRed;
+    BYTE rgbReserved;
+} RGBQUAD;
+typedef struct tagBITMAPINFOHEADER {
+    DWORD biSize;
+    LONG  biWidth;
+    LONG  biHeight;
+    WORD  biPlanes;
+    WORD  biBitCount;
+    DWORD biCompression;
+    DWORD biSizeImage;
+    LONG  biXPelsPerMeter;
+    LONG  biYPelsPerMeter;
+    DWORD biClrUsed;
+    DWORD biClrImportant;
+} BITMAPINFOHEADER;
+#include "imageio_sut.inc"
+} // namespace imageio_sut
+
+static bool test_imageio_bmp_clamps_biclrused_1000() {
+    using namespace imageio_sut;
+    if (bmp_clamp_palette_count(1000, 8, 256) != 256) return false;
+    if (bmp_clamp_palette_count(0x80000005U, 8, 256) != 256) return false;
+    if (bmp_clamp_palette_count(0, 8, 256) != 256) return false;
+    if (bmp_clamp_palette_count(16, 8, 256) != 16) return false;
+
+    // Exercise load_bmp_buffer end-to-end with biClrUsed == 1000.
+    std::vector<unsigned char> buf(2 + 12 + sizeof(BITMAPINFOHEADER) + 256 * 4 + 4, 0);
+    WORD bfType = 'M' * 256 + 'B';
+    struct { DWORD bfSize; WORD bfReserved1; WORD bfReserved2; DWORD bfOffBits; } bf = {};
+    bf.bfOffBits = static_cast<DWORD>(2 + 12 + sizeof(BITMAPINFOHEADER) + 256 * 4);
+    bf.bfSize = static_cast<DWORD>(buf.size());
+    BITMAPINFOHEADER bi = {};
+    bi.biSize = sizeof(BITMAPINFOHEADER);
+    bi.biWidth = 2;
+    bi.biHeight = 1;
+    bi.biPlanes = 1;
+    bi.biBitCount = 8;
+    bi.biCompression = 0;
+    bi.biClrUsed = 1000;
+    std::memcpy(buf.data(), &bfType, 2);
+    std::memcpy(buf.data() + 2, &bf, 12);
+    std::memcpy(buf.data() + 14, &bi, sizeof(bi));
+    buf[14 + sizeof(bi) + 2] = 0x5A; // palette[0].rgbRed
+    IMAGE *img = load_bmp_buffer(buf.data());
+    if (!img) return false;
+    bool ok = (img->n_palette == 256 && img->palette[0].r == 0x5A);
+    image_free(img);
+    return ok;
+}
+
+static bool test_imageio_bmp_rejects_invalid_dimensions_and_bpp() {
+    using namespace imageio_sut;
+    BITMAPINFOHEADER bi = {};
+    bi.biWidth = 0; bi.biHeight = 10; bi.biBitCount = 8;
+    if (bmp_header_valid(&bi)) return false;
+    bi.biWidth = -5; bi.biHeight = 10; bi.biBitCount = 8;
+    if (bmp_header_valid(&bi)) return false;
+    bi.biWidth = 10; bi.biHeight = 0; bi.biBitCount = 24;
+    if (bmp_header_valid(&bi)) return false;
+    bi.biWidth = 10; bi.biHeight = -1; bi.biBitCount = 24;
+    if (bmp_header_valid(&bi)) return false;
+    bi.biWidth = 10; bi.biHeight = 10; bi.biBitCount = 4;
+    if (bmp_header_valid(&bi)) return false;
+    bi.biWidth = 10; bi.biHeight = 10; bi.biBitCount = 16;
+    if (bmp_header_valid(&bi)) return false;
+    bi.biWidth = 10; bi.biHeight = 10; bi.biBitCount = 32;
+    if (bmp_header_valid(&bi)) return false;
+    if (image_alloc(0, 10, 8) != nullptr) return false;
+    if (image_alloc(10, -2, 24) != nullptr) return false;
+    bi.biWidth = 3; bi.biHeight = 2; bi.biBitCount = 24;
+    return bmp_header_valid(&bi) != 0;
+}
+
 int main() {
     RUN_TEST(test_loadfname_without_extension_does_not_crash);
     RUN_TEST(test_getstate_closes_only_when_open_succeeds);
@@ -522,6 +606,8 @@ int main() {
     RUN_TEST(test_psp_ui_format_code_box_mask);
     RUN_TEST(test_decrypt_short_key_matches_default_tail);
     RUN_TEST(test_decrypt_long_key_truncates_at_32);
+    RUN_TEST(test_imageio_bmp_clamps_biclrused_1000);
+    RUN_TEST(test_imageio_bmp_rejects_invalid_dimensions_and_bpp);
     std::printf("Total: %d passed, %d failed\n", g_tests_run - g_tests_failed, g_tests_failed);
     return g_tests_failed ? 1 : 0;
 }

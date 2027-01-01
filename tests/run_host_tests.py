@@ -199,6 +199,17 @@ def generate_extracted_headers(out_dir: Path) -> None:
     dec_body = dec_src.replace('#include "psp.h"', "")
     (out_dir / "decrypt_sut.inc").write_text(dec_body + "\n", encoding="utf-8")
 
+    img_src = (ROOT / "psp" / "imageio.c").read_text(encoding="utf-8", errors="replace")
+    img_hdr = extract_c_function(img_src, r"static\s+int\s+bmp_header_valid\s*\([^)]*\)\s*\{")
+    img_clr = extract_c_function(img_src, r"static\s+int\s+bmp_clamp_palette_count\s*\([^)]*\)\s*\{")
+    img_alloc = extract_c_function(img_src, r"static\s+IMAGE\*\s+image_alloc\s*\([^)]*\)\s*\{")
+    img_free = extract_c_function(img_src, r"void\s+image_free\s*\([^)]*\)\s*\{")
+    img_buf = extract_c_function(img_src, r"IMAGE\*\s+load_bmp_buffer\s*\([^)]*\)\s*\{")
+    img_buf = img_buf.replace("char *buffer = image->pixels;", "char *buffer = (char*)image->pixels;")
+    (out_dir / "imageio_sut.inc").write_text(
+        "\n\n".join([img_alloc, img_free, img_hdr, img_clr, img_buf]) + "\n", encoding="utf-8"
+    )
+
 
 def build_unzip_objects(out_dir: Path) -> list[str]:
     """Compile real unzip.c and minimal zlib objects for host testing."""
