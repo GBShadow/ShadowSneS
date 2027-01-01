@@ -220,4 +220,6 @@ void SRTC::mmio_write(unsigned addr, uint8 data) {
 }
 
 SRTC::SRTC() {
+  rtc_mode = RTCM_Ready;
+  rtc_index = -1;
 }

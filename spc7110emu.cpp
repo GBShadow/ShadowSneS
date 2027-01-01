@@ -647,4 +647,12 @@ void SPC7110::mmio_write(unsigned addr, uint8 data) {
 }
 
 SPC7110::SPC7110() {
+  r4814_latch = false;
+  r4815_latch = false;
+  dx_offset = 0;
+  ex_offset = 0;
+  fx_offset = 0;
+  rtc_state = RTCS_Inactive;
+  rtc_mode = RTCM_Linear;
+  rtc_index = 0;
 }

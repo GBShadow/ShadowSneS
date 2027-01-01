@@ -3027,14 +3027,16 @@ const char *CMemory::KartContents ()
 	return ("ROM only");
 #endif
 
-    sprintf (tmp, "%s", Contents [(ROMType & 0xf) % 3]);
+    const char *base = Contents [(ROMType & 0xf) % 3];
 
 	if (Settings.SPC7110 && Settings.SPC7110RTC)
-		sprintf (tmp, "%s+%s", tmp, "SPC7110+RTC");
+		sprintf (tmp, "%s+SPC7110+RTC", base);
 	else if (Settings.SPC7110)
-		sprintf (tmp, "%s+%s", tmp, "SPC7110");
+		sprintf (tmp, "%s+SPC7110", base);
 	else if ((ROMType & 0xf) >= 3)
-		sprintf (tmp, "%s+%s", tmp, CoPro [(ROMType & 0xf0) >> 4]);
+		sprintf (tmp, "%s+%s", base, CoPro [(ROMType & 0xf0) >> 4]);
+	else
+		sprintf (tmp, "%s", base);
 
     return (tmp);
 }

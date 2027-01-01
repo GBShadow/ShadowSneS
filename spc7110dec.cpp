@@ -166,6 +166,7 @@ void SPC7110Decomp::mode1(bool init) {
       //update pixel order
       unsigned m, n;
       for(m = 0; m < 4; m++) if(pixelorder[m] == a) break;
+      if(m >= 4) m = 3;
       for(n = m; n > 0; n--) pixelorder[n] = pixelorder[n - 1];
       pixelorder[0] = a;
 
@@ -174,16 +175,19 @@ void SPC7110Decomp::mode1(bool init) {
 
       //rotate reference pixel c value to top
       for(m = 0; m < 4; m++) if(realorder[m] == c) break;
+      if(m >= 4) m = 3;
       for(n = m; n > 0; n--) realorder[n] = realorder[n - 1];
       realorder[0] = c;
 
       //rotate reference pixel b value to top
       for(m = 0; m < 4; m++) if(realorder[m] == b) break;
+      if(m >= 4) m = 3;
       for(n = m; n > 0; n--) realorder[n] = realorder[n - 1];
       realorder[0] = b;
 
       //rotate reference pixel a value to top
       for(m = 0; m < 4; m++) if(realorder[m] == a) break;
+      if(m >= 4) m = 3;
       for(n = m; n > 0; n--) realorder[n] = realorder[n - 1];
       realorder[0] = a;
 
@@ -272,6 +276,7 @@ void SPC7110Decomp::mode2(bool init) {
       //update pixel order
       unsigned m, n;
       for(m = 0; m < 16; m++) if(pixelorder[m] == a) break;
+      if(m >= 16) m = 15;
       for(n = m; n >  0; n--) pixelorder[n] = pixelorder[n - 1];
       pixelorder[0] = a;
 
@@ -280,16 +285,19 @@ void SPC7110Decomp::mode2(bool init) {
 
       //rotate reference pixel c value to top
       for(m = 0; m < 16; m++) if(realorder[m] == c) break;
+      if(m >= 16) m = 15;
       for(n = m; n >  0; n--) realorder[n] = realorder[n - 1];
       realorder[0] = c;
 
       //rotate reference pixel b value to top
       for(m = 0; m < 16; m++) if(realorder[m] == b) break;
+      if(m >= 16) m = 15;
       for(n = m; n >  0; n--) realorder[n] = realorder[n - 1];
       realorder[0] = b;
 
       //rotate reference pixel a value to top
       for(m = 0; m < 16; m++) if(realorder[m] == a) break;
+      if(m >= 16) m = 15;
       for(n = m; n >  0; n--) realorder[n] = realorder[n - 1];
       realorder[0] = a;
 
@@ -498,6 +506,8 @@ void SPC7110Decomp::reset() {
 }
 
 SPC7110Decomp::SPC7110Decomp() {
+  decomp_offset = 0;
+  decomp_buffer = 0;
   reset();
 
   //initialize reverse morton lookup tables

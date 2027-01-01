@@ -156,7 +156,7 @@ END_EXTERN_C
 
 void STOP (char *s)
 {
-    char buffer[100];
+    char buffer[100] = "";
 
 #ifdef DEBUGGER
     S9xAPUOPrint (buffer, ((IAPU.PC)) - ((IAPU.RAM)));
