@@ -843,6 +843,7 @@ INLINE void S9xSetPCBase (uint32 Address)
 	CPU.MemSpeedx2 = SLOW_ONE_CYCLE * 2;
 #endif
 	CPU.PCBase = S9xGetBasePointerSPC7110(Address);
+	CPU.PC = CPU.PCBase + (Address & 0xffff);
 	return;
 
     case CMemory::MAP_C4:
@@ -851,7 +852,8 @@ INLINE void S9xSetPCBase (uint32 Address)
 	CPU.MemSpeedx2 = SLOW_ONE_CYCLE * 2;
 #endif
 	CPU.PCBase = S9xGetBasePointerC4(Address & 0xffff);
-	CPU.PC = CPU.PCBase + (Address & 0xffff);
+	if (CPU.PCBase)
+	    CPU.PC = CPU.PCBase + (Address & 0xffff);
 	return;
     case CMemory::MAP_DEBUG:
 #ifdef DEBUGGER

@@ -76,6 +76,11 @@ def generate_extracted_headers(out_dir: Path) -> None:
         freeze_block + "\n\n" + unfreeze_block + "\n\n" + freeze_internal + "\n", encoding="utf-8"
     )
 
+    getset_src = (ROOT / "getset.h").read_text(encoding="utf-8", errors="replace")
+    set_pc_base = extract_c_function(getset_src, r"INLINE\s+void\s+S9xSetPCBase\s*\(\s*uint32\s+Address\s*\)\s*\{")
+    set_pc_base = set_pc_base.replace("switch ((int) GetAddress)", "switch ((intptr_t) GetAddress)")
+    (out_dir / "getset_sut.inc").write_text(set_pc_base + "\n", encoding="utf-8")
+
 
 def main() -> int:
     ran = 0

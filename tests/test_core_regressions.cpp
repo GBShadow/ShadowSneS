@@ -215,12 +215,75 @@ static bool test_unfreezeblock_rejects_non_positive_len() {
     return g_read_stream_calls == 1; // rejected before payload READ_STREAM/malloc
 }
 
+// --- T12: getset.h S9xSetPCBase for MAP_SPC7110_ROM and MAP_C4 ---
+namespace getset_sut {
+#define INLINE inline
+static constexpr int MEMMAP_SHIFT = 12;
+static constexpr int MEMMAP_MASK = 0xfff;
+struct CMemory {
+    enum {
+        MAP_PPU = 0, MAP_CPU, MAP_DSP, MAP_SA1RAM, MAP_LOROM_SRAM,
+        MAP_BWRAM, MAP_HIROM_SRAM, MAP_SPC7110_ROM, MAP_C4, MAP_DEBUG,
+        MAP_NONE, MAP_LAST
+    };
+    uint32 SRAMMask = 0xffff;
+};
+struct SCPUState { uint8 *PC = nullptr; uint8 *PCBase = nullptr; };
+
+static CMemory Memory;
+static SCPUState CPU;
+static uint8 *Map[0x1000] = {};
+static uint8 ROM_GLOBAL[0x10000] = {};
+static uint8 SRAM[0x10000] = {};
+static uint8 BWRAM[0x10000] = {};
+static uint8 g_spc_rom_bank[0x10000] = {};
+static uint8 *g_c4_base_override = nullptr;
+
+static uint8 *S9xGetBasePointerSPC7110(uint32) { return g_spc_rom_bank; }
+static uint8 *S9xGetBasePointerC4(uint16) { return g_c4_base_override; }
+
+#include "getset_sut.inc"
+} // namespace getset_sut
+
+static bool test_setpcbase_spc7110_updates_pc() {
+    using namespace getset_sut;
+    uint32 addr = 0xd01234;
+    Map[(addr >> MEMMAP_SHIFT) & MEMMAP_MASK] = reinterpret_cast<uint8 *>(CMemory::MAP_SPC7110_ROM);
+    CPU.PCBase = nullptr;
+    CPU.PC = nullptr;
+    S9xSetPCBase(addr);
+    return CPU.PCBase == g_spc_rom_bank && CPU.PC == g_spc_rom_bank + 0x1234;
+}
+
+static bool test_setpcbase_c4_guards_null_base() {
+    using namespace getset_sut;
+    uint8 safe_prev[0x10] = {};
+    uint32 addr = 0x007f40;
+    Map[(addr >> MEMMAP_SHIFT) & MEMMAP_MASK] = reinterpret_cast<uint8 *>(CMemory::MAP_C4);
+
+    // When C4 returns NULL, CPU.PC must NOT be set to NULL + 0x7f40 (zero page).
+    g_c4_base_override = nullptr;
+    CPU.PCBase = safe_prev;
+    CPU.PC = safe_prev + 4;
+    S9xSetPCBase(addr);
+    if (CPU.PCBase != nullptr) return false;
+    if (CPU.PC != safe_prev + 4) return false;
+
+    // When C4 returns valid base, CPU.PCBase and CPU.PC both update.
+    uint8 fake_c4[0x10000] = {};
+    g_c4_base_override = fake_c4;
+    S9xSetPCBase(addr);
+    return CPU.PCBase == fake_c4 && CPU.PC == fake_c4 + 0x7f40;
+}
+
 int main() {
     RUN_TEST(test_mainloop_syncs_pcw_when_pcbase_valid);
     RUN_TEST(test_mainloop_guards_null_pcbase);
     RUN_TEST(test_snapshot_sa1_pcw_synced_before_freeze);
     RUN_TEST(test_snapshot_c4r_roundtrip_and_legacy_compat);
     RUN_TEST(test_unfreezeblock_rejects_non_positive_len);
+    RUN_TEST(test_setpcbase_spc7110_updates_pc);
+    RUN_TEST(test_setpcbase_c4_guards_null_base);
     std::printf("Total: %d passed, %d failed\n", g_tests_run - g_tests_failed, g_tests_failed);
     return g_tests_failed ? 1 : 0;
 }

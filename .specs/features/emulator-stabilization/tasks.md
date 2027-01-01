@@ -414,9 +414,11 @@ T41 → T42 → T43 → T44 → T45
 
 **Done when**:
 
-- [ ] `MAP_SPC7110_ROM` atualiza `CPU.PC` após `CPU.PCBase`
-- [ ] `MAP_C4` não forma ponteiro na página zero quando `S9xGetBasePointerC4` retorna `NULL`
-- [ ] Teste unitário em `tests/test_core_regressions.cpp` valida atualização de `CPU.PC` e guarda de `NULL` (2 novos testes passam)
+- [x] `MAP_SPC7110_ROM` atualiza `CPU.PC` após `CPU.PCBase`
+- [x] `MAP_C4` não forma ponteiro na página zero quando `S9xGetBasePointerC4` retorna `NULL`
+- [x] Teste unitário em `tests/test_core_regressions.cpp` valida atualização de `CPU.PC` e guarda de `NULL` (2 novos testes passam)
+
+**Status**: Done (verificado: `tests/run_host_tests.py` 12 passed, 0 failed; `cpu.o` compilado em `pspdev/pspdev:latest` sem erros nem warnings)
 
 **Tests**: unit
 **Gate**: Quick
