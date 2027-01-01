@@ -643,6 +643,68 @@ static bool test_unzip_global_comment_null_and_terminated() {
     return ok;
 }
 
+// --- T25: cheats2.cpp MAX_CHEATS bound & S9xAddCheat saved flag reset ---
+namespace cheats2_sut {
+static constexpr uint32 MAX_CHEATS = 150;
+struct SCheat {
+    uint32 address;
+    uint8 byte;
+    uint8 saved_byte;
+    bool8 enabled;
+    bool8 saved;
+    char name[22];
+};
+struct SCheatData {
+    SCheat c[MAX_CHEATS];
+    uint32 num_cheats;
+};
+static SCheatData Cheat;
+static uint8 S9xGetByteFree(uint32) { return 0x42; }
+#include "cheats2_sut.inc"
+} // namespace cheats2_sut
+
+static bool test_cheats2_load_caps_at_max_cheats() {
+    using namespace cheats2_sut;
+    const char *tmp = std::getenv("TEMP");
+    std::string path = std::string(tmp ? tmp : ".") + "/shadowsnes_200cheats.cht";
+    FILE *f = std::fopen(path.c_str(), "wb");
+    if (!f) return false;
+    uint8 entry[28] = {};
+    for (int i = 0; i < 200; i++) {
+        entry[0] = 0;
+        entry[1] = static_cast<uint8>(i & 0xff);
+        entry[2] = static_cast<uint8>(i & 0xff);
+        entry[3] = static_cast<uint8>((i >> 8) & 0xff);
+        entry[4] = 0x7e;
+        std::memset(entry + 8, 'A', 20);
+        std::fwrite(entry, 1, 28, f);
+    }
+    std::fclose(f);
+
+    std::memset(&Cheat, 0xCC, sizeof(Cheat));
+    uint32 sentinel = Cheat.num_cheats;
+    (void)sentinel;
+    bool8 ok = S9xLoadCheatFile(path.c_str());
+    std::remove(path.c_str());
+    if (!ok || Cheat.num_cheats != MAX_CHEATS) return false;
+    return Cheat.c[0].address == 0x7e0000 &&
+           Cheat.c[MAX_CHEATS - 1].address == 0x7e0000 + (MAX_CHEATS - 1) &&
+           Cheat.c[MAX_CHEATS - 1].name[20] == '\0';
+}
+
+static bool test_cheats2_addcheat_resets_saved_flag() {
+    using namespace cheats2_sut;
+    std::memset(&Cheat, 0, sizeof(Cheat));
+    // Simulate a slot left over from a deleted cheat with saved == TRUE.
+    Cheat.c[0].saved = TRUE;
+    Cheat.c[0].saved_byte = 0x99;
+    if (S9xAddCheat(TRUE, FALSE, 0x7e0100, 0x55) != 0) return false;
+    if (Cheat.c[0].saved != FALSE) return false;
+    // Now verify save_current_value == TRUE sets saved and captures byte.
+    if (S9xAddCheat(TRUE, TRUE, 0x7e0101, 0x66) != 0) return false;
+    return Cheat.c[1].saved == TRUE && Cheat.c[1].saved_byte == 0x42;
+}
+
 int main() {
     RUN_TEST(test_apu_init_reset_deinit_lifecycle);
     RUN_TEST(test_apu_execute2_terminates_when_cycles_stalled);
@@ -659,6 +721,8 @@ int main() {
     RUN_TEST(test_unzip_truncated_entry_returns_error);
     RUN_TEST(test_unzip_long_filename_nul_terminated);
     RUN_TEST(test_unzip_global_comment_null_and_terminated);
+    RUN_TEST(test_cheats2_load_caps_at_max_cheats);
+    RUN_TEST(test_cheats2_addcheat_resets_saved_flag);
     std::printf("Total: %d passed, %d failed\n", g_tests_run - g_tests_failed, g_tests_failed);
     return g_tests_failed ? 1 : 0;
 }

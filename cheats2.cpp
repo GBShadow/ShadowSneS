@@ -225,6 +225,10 @@ int S9xAddCheat (bool8 enable, bool8 save_current_value, uint32 address, uint8 b
 			Cheat.c[Cheat.num_cheats].saved_byte = S9xGetByteFree(address);
 			Cheat.c[Cheat.num_cheats].saved = TRUE;
 		}
+		else
+		{
+			Cheat.c[Cheat.num_cheats].saved = FALSE;
+		}
 
 		Cheat.num_cheats++;
 		return 0;
@@ -331,7 +335,7 @@ bool8 S9xLoadCheatFile (const char *filename)
 	if (!fs)
 		return (FALSE);
 
-	while (fread((void *) data, 1, 28, fs) == 28)
+	while (Cheat.num_cheats < MAX_CHEATS && fread((void *) data, 1, 28, fs) == 28)
 	{
 		Cheat.c[Cheat.num_cheats].enabled = (data[0] & 4) == 0;
 		Cheat.c[Cheat.num_cheats].byte = data[1];

@@ -777,9 +777,11 @@ T41 → T42 → T43 → T44 → T45
 
 **Done when**:
 
-- [ ] Arquivo `.cht` com >150 entradas não escreve além de `Cheat.c[149]`
-- [ ] `S9xAddCheat` não deixa `saved == TRUE` herdado de slot removido
-- [ ] Testes unitários em `tests/test_io_audio_regressions.cpp` cobrem `.cht` com 200 entradas e reuso de slot (2 novos testes passam)
+- [x] Arquivo `.cht` com >150 entradas não escreve além de `Cheat.c[149]`
+- [x] `S9xAddCheat` não deixa `saved == TRUE` herdado de slot removido
+- [x] Testes unitários em `tests/test_io_audio_regressions.cpp` cobrem `.cht` com 200 entradas e reuso de slot (2 novos testes passam)
+
+**Status**: Done (verificado: `tests/run_host_tests.py` 39 passed, 0 failed; `cheats2.o` compilado em `pspdev/pspdev:latest` sem erros nem warnings)
 
 **Tests**: unit
 **Gate**: Quick

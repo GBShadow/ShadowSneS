@@ -149,6 +149,11 @@ def generate_extracted_headers(out_dir: Path) -> None:
     get_id666_fn = extract_c_function(ospc_src, r"SPC_ID666\s*\*OSPC_GetID666\s*\([^)]*\)\s*\{")
     (out_dir / "openspc_id666_sut.inc").write_text(get_id666_fn + "\n", encoding="utf-8")
 
+    cheats2_src = (ROOT / "cheats2.cpp").read_text(encoding="utf-8", errors="replace")
+    c2_add = extract_c_function(cheats2_src, r"int\s+S9xAddCheat\s*\([^)]*\)\s*\{")
+    c2_load = extract_c_function(cheats2_src, r"bool8\s+S9xLoadCheatFile\s*\([^)]*\)\s*\{")
+    (out_dir / "cheats2_sut.inc").write_text(c2_add + "\n\n" + c2_load + "\n", encoding="utf-8")
+
 
 def build_unzip_objects(out_dir: Path) -> list[str]:
     """Compile real unzip.c and minimal zlib objects for host testing."""
