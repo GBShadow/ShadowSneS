@@ -782,6 +782,33 @@ static bool test_adhoc_copy_match_optdata_bounds_and_nul() {
     return dst[0] == '\0';
 }
 
+// --- T42: psp/adhoc/selectorMenu.cpp MAC memcmp and m_Name truncation ---
+namespace selector_menu_sut {
+#include "selector_menu_sut.inc"
+} // namespace selector_menu_sut
+
+static bool test_selector_mac_compare_with_embedded_nul() {
+    using namespace selector_menu_sut;
+    const unsigned char mac_a[6] = { 0x00, 0x11, 0x22, 0x33, 0x44, 0x55 };
+    const unsigned char mac_b[6] = { 0x00, 0xAA, 0xBB, 0xCC, 0xDD, 0xEE };
+    PspEntry entry(mac_a, "PSP-A", 5);
+    if (!psp_mac_equal(entry.m_Mac, mac_a)) return false;
+    return !psp_mac_equal(entry.m_Mac, mac_b);
+}
+
+static bool test_selector_entry_name_truncation_and_negative_len() {
+    using namespace selector_menu_sut;
+    const unsigned char mac[6] = { 0x10, 0x20, 0x30, 0x40, 0x50, 0x60 };
+    char long_name[300];
+    std::memset(long_name, 'Z', sizeof(long_name));
+    PspEntry entry_long(mac, long_name, 300);
+    if (std::strlen(entry_long.m_Name) != 255) return false;
+    if (entry_long.m_Name[255] != '\0') return false;
+
+    PspEntry entry_neg(mac, long_name, -10);
+    return entry_neg.m_Name[0] == '\0';
+}
+
 int main() {
     RUN_TEST(test_loadfname_without_extension_does_not_crash);
     RUN_TEST(test_getstate_closes_only_when_open_succeeds);
@@ -814,6 +841,8 @@ int main() {
     RUN_TEST(test_tile_psp_null_cache_ptr_safe);
     RUN_TEST(test_gfx_org_vram_wrap_and_line_clamp);
     RUN_TEST(test_adhoc_copy_match_optdata_bounds_and_nul);
+    RUN_TEST(test_selector_mac_compare_with_embedded_nul);
+    RUN_TEST(test_selector_entry_name_truncation_and_negative_len);
     std::printf("Total: %d passed, %d failed\n", g_tests_run - g_tests_failed, g_tests_failed);
     return g_tests_failed ? 1 : 0;
 }

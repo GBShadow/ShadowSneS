@@ -254,6 +254,14 @@ def generate_extracted_headers(out_dir: Path) -> None:
     )
     (out_dir / "pspadhoc_sut.inc").write_text(adhoc_copy_fn + "\n", encoding="utf-8")
 
+    sel_src = (ROOT / "psp" / "adhoc" / "selectorMenu.cpp").read_text(encoding="utf-8", errors="replace")
+    sel_mac_fn = extract_c_function(sel_src, r"static\s+inline\s+int\s+psp_mac_equal\s*\([^)]*\)\s*\{")
+    sel_entry_start = sel_src.index("struct PspEntry")
+    sel_entry_end = sel_src.index("typedef", sel_entry_start)
+    (out_dir / "selector_menu_sut.inc").write_text(
+        sel_mac_fn + "\n\n" + sel_src[sel_entry_start:sel_entry_end] + "\n", encoding="utf-8"
+    )
+
 
 def build_unzip_objects(out_dir: Path) -> list[str]:
     """Compile real unzip.c and minimal zlib objects for host testing."""

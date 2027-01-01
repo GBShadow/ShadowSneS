@@ -1255,9 +1255,11 @@ T41 → T42 → T43 → T44 → T45
 
 **Done when**:
 
-- [ ] `cppcheck` reporta `0` `uninitMemberVar` e `0` `uninitvar` não suprimidos em `selectorMenu.cpp`
-- [ ] `AddPsp`/`RemPsp` usam `memcmp(..., 6)` e `m_Name`/`str` nunca sofrem overflow
-- [ ] Teste unitário de comparação de MAC binário contendo `0x00` e truncagem de `m_Name` em `tests/test_psp_ui_regressions.cpp` (2 novos testes passam)
+- [x] `cppcheck` reporta `0` `uninitMemberVar` e `0` `uninitvar` não suprimidos em `selectorMenu.cpp`
+- [x] `AddPsp`/`RemPsp` usam `memcmp(..., 6)` e `m_Name`/`str` nunca sofrem overflow
+- [x] Teste unitário de comparação de MAC binário contendo `0x00` e truncagem de `m_Name` em `tests/test_psp_ui_regressions.cpp` (2 novos testes passam)
+
+**Status**: Done (verificado: `tests/run_host_tests.py` 69 passed, 0 failed; `cppcheck` 0 avisos em `selectorMenu.cpp`; `psp/adhoc/selectorMenu.o` compilado em `pspdev/pspdev:latest` sem erros nem warnings)
 
 **Tests**: unit
 **Gate**: Static

@@ -11,6 +11,9 @@
 
 extern "C" {
 #include "pg.h"
+#define __pspadhoc_lock_only__
+#include "pspadhoc.h"
+#undef __pspadhoc_lock_only__
 }
 
 using namespace std;
@@ -19,6 +22,11 @@ extern "C" void sceNetEtherNtostr(const char *, const char *);
 
 #define NUM_ENTRIES 32
 
+static inline int psp_mac_equal(const char *a, const unsigned char *b)
+{
+	return a && b && memcmp(a, b, 6) == 0;
+}
+
 struct PspEntry
 {
 	char m_Name[256];
@@ -26,11 +34,17 @@ struct PspEntry
 
 	PspEntry(const unsigned char *mac, const char *name, int nameLen)
 	{
-		memcpy(m_Mac, mac, 6);
-		if(nameLen)
+		if (mac)
+			memcpy(m_Mac, mac, 6);
+		else
+			memset(m_Mac, 0, 6);
+		if (name && nameLen > 0)
 		{
-			strncpy(m_Name, name, nameLen);
-			m_Name[nameLen] = '\0';
+			size_t n = (size_t)nameLen;
+			if (n >= sizeof(m_Name))
+				n = sizeof(m_Name) - 1;
+			memcpy(m_Name, name, n);
+			m_Name[n] = '\0';
 		}
 		else
 			m_Name[0] = '\0';
@@ -56,13 +70,17 @@ public:
 	int RemPsp(const unsigned char *mac);
 	void DownList(void)
 	{
+		adhocListLock();
 		if(m_Pos < m_Max-1)
 			m_Pos++;
+		adhocListUnlock();
 	};
 	void UpList(void)
 	{
+		adhocListLock();
 		if(m_Pos > 0)
 			m_Pos--;
+		adhocListUnlock();
 	};
 
 	int GetPsp(unsigned char *mac, char *name);
@@ -74,13 +92,16 @@ PspSelector::PspSelector(void)
 {
 	m_Pos = 0;	
 	m_Max = 0;
+	m_Quit = 0;
 }
 
 void PspSelector::ClearPspList(void)
 {
+	adhocListLock();
 	m_Pos = 0;
 	m_Max = 0;
 	m_PspList.clear();
+	adhocListUnlock();
 }
 
 int PspSelector::AddPsp(const unsigned char *mac, const char *name, int length)
@@ -88,18 +109,23 @@ int PspSelector::AddPsp(const unsigned char *mac, const char *name, int length)
 	int i;
 
 	// Only want to show up servers
-	if(length == 1)
+	if(!mac || length == 1)
 		return 0;
 
+	adhocListLock();
 	for(i=0; i<m_Max; i++)
 	{
 		// Don't add multiple entries
-		if(strcmp(m_PspList[i].m_Mac, (const char *)mac)==0)
+		if(psp_mac_equal(m_PspList[i].m_Mac, mac))
+		{
+			adhocListUnlock();
 			return 0;
+		}
 	}
 
 	m_PspList.push_back(PspEntry(mac, name, length));
 	m_Max++;
+	adhocListUnlock();
 
 	return 1;
 }
@@ -108,20 +134,26 @@ int PspSelector::RemPsp(const unsigned char *mac)
 {
 	PspList::iterator iter;
 
+	if (!mac)
+		return -1;
+
+	adhocListLock();
 	for(iter=m_PspList.begin(); iter != m_PspList.end(); iter++)
 	{
-		// Don't add multiple entries
-		if(strcmp((*iter).m_Mac, (const char *)mac)==0)
+		if(psp_mac_equal((*iter).m_Mac, mac))
 		{
 			m_PspList.erase(iter);
 
-			UpList();
+			if(m_Pos > 0)
+				m_Pos--;
 
 			m_Max--;
+			adhocListUnlock();
 
 			return 0;
 		}
 	}
+	adhocListUnlock();
 
 	return -1;
 }
@@ -134,6 +166,7 @@ void PspSelector::DisplayPspList()
 	char str[256];
 	int col;
 
+	adhocListLock();
 	if(m_Max == 0)
 	{
 		//pspDebugScreenPrintf("Waiting for another PSP to join\n");
@@ -153,21 +186,33 @@ void PspSelector::DisplayPspList()
 			col=0xFFFF;
 		}
 
+		// sceNetEtherNtostr writes a NUL-terminated MAC string into tempStr (external PSPSDK symbol).
+		// cppcheck-suppress uninitvar
 		sceNetEtherNtostr(m_PspList[i].m_Mac, tempStr);
 
 		//pspDebugScreenPrintf("  %s: %s\n", tempStr, m_PspList[i].m_Name);
-		sprintf(str,"  %s: %s\n", tempStr, m_PspList[i].m_Name);
+		snprintf(str, sizeof(str), "  %s: %s\n", tempStr, m_PspList[i].m_Name);
 		mh_print(0,8+i*8,(char*)str,col);
 	}
+	adhocListUnlock();
 }
 
 int PspSelector::GetPsp(unsigned char *mac, char *name)
 {
-	if(m_Max == 0)
+	if (!mac || !name)
 		return -1;
 
+	adhocListLock();
+	if(m_Max == 0 || m_Pos < 0 || m_Pos >= m_Max)
+	{
+		adhocListUnlock();
+		return -1;
+	}
+
 	memcpy(mac, m_PspList[m_Pos].m_Mac, 6);
-	strcpy(name, m_PspList[m_Pos].m_Name);
+	memcpy(name, m_PspList[m_Pos].m_Name, sizeof(m_PspList[m_Pos].m_Name));
+	name[sizeof(m_PspList[m_Pos].m_Name) - 1] = '\0';
+	adhocListUnlock();
 
 	return 1;
 }
