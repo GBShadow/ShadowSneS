@@ -385,10 +385,12 @@ T41 → T42 → T43 → T44 → T45
 
 **Done when**:
 
-- [ ] `SA1Registers.PCw` sincronizado antes de gravar `SnapSA1Registers`
-- [ ] Bloco `"C4R"` gravado e restaurado quando `Settings.C4 && Memory.C4RAM`, mantendo compatibilidade com snapshots sem `"C4R"`
-- [ ] `UnfreezeBlock` rejeita `len <= 0` e todas as alocações checam `NULL`
-- [ ] Testes unitários em `tests/test_core_regressions.cpp` cobrem round-trip de `SA1Registers.PCw`, bloco `"C4R"` e `len <= 0` (3 novos testes passam)
+- [x] `SA1Registers.PCw` sincronizado antes de gravar `SnapSA1Registers`
+- [x] Bloco `"C4R"` gravado e restaurado quando `Settings.C4 && Memory.C4RAM`, mantendo compatibilidade com snapshots sem `"C4R"`
+- [x] `UnfreezeBlock` rejeita `len <= 0` e todas as alocações checam `NULL`
+- [x] Testes unitários em `tests/test_core_regressions.cpp` cobrem round-trip de `SA1Registers.PCw`, bloco `"C4R"` e `len <= 0` (3 novos testes passam)
+
+**Status**: Done (verificado: `tests/run_host_tests.py` 10 passed, 0 failed; `snapshot.o` compilado em `pspdev/pspdev:latest` sem erros)
 
 **Tests**: unit
 **Gate**: Quick

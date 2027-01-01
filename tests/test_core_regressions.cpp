@@ -2,10 +2,13 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <string>
+#include <vector>
 
 typedef uint8_t uint8;
 typedef uint16_t uint16;
 typedef uint32_t uint32;
+typedef int16_t int16;
 typedef int32_t int32;
 typedef int64_t int64;
 typedef uint8_t bool8;
@@ -78,9 +81,146 @@ static bool test_mainloop_guards_null_pcbase() {
     return Registers.PCw == 0xBEEF;
 }
 
+// --- T11: snapshot.cpp SA-1 PCw sync, C4R block, UnfreezeBlock len <= 0 ---
+namespace snapshot_sut {
+struct MemStream {
+    std::vector<uint8> data;
+    size_t pos = 0;
+};
+typedef MemStream *STREAM;
+
+static constexpr int SUCCESS = 1;
+static constexpr int WRONG_FORMAT = -1;
+static constexpr const char *SNAPSHOT_MAGIC = "#!s9xsnp";
+static constexpr int SNAPSHOT_VERSION = 1;
+#define COUNT(a) (int)(sizeof(a) / sizeof((a)[0]))
+
+static int WRITE_STREAM(const void *buf, int len, STREAM s) {
+    if (len <= 0) return 0;
+    const uint8 *p = static_cast<const uint8 *>(buf);
+    s->data.insert(s->data.end(), p, p + len);
+    return len;
+}
+static int g_read_stream_calls = 0;
+static int g_last_read_len = 0;
+static int READ_STREAM(void *buf, int len, STREAM s) {
+    g_read_stream_calls++;
+    g_last_read_len = len;
+    if (len <= 0 || s->pos >= s->data.size()) return 0;
+    size_t avail = s->data.size() - s->pos;
+    size_t to_read = static_cast<size_t>(len) < avail ? static_cast<size_t>(len) : avail;
+    std::memcpy(buf, s->data.data() + s->pos, to_read);
+    s->pos += to_read;
+    return static_cast<int>(to_read);
+}
+
+struct SChannel { int32 previous[2]; int16 previous16[2]; };
+struct SSoundData { SChannel channels[8]; };
+struct SSettings { bool8 APUEnabled = FALSE; bool8 SA1 = FALSE; bool8 SPC7110 = FALSE; bool8 SRTC = FALSE; bool8 SPC7110RTC = FALSE; bool8 C4 = FALSE; };
+struct SSA1State { uint8 *PC = nullptr; uint8 *PCBase = nullptr; };
+struct SSA1Reg { uint16 PCw = 0; };
+struct SMemory { uint8 *C4RAM = nullptr; };
+struct SRTCData { uint8 reg[20] = {}; };
+struct SPPUPack { int PPU = 0; };
+struct SAPUPack { int APU = 0; };
+struct SIAPUunc { uint8 *RAM = nullptr; };
+
+static SSoundData SoundData = {};
+static SSettings Settings;
+static SSA1State SA1;
+static SSA1Reg SA1Registers;
+static SMemory Memory;
+static SRTCData RTCData;
+static SPPUPack PPUPack;
+static SAPUPack APUPack;
+static SIAPUunc IAPUuncached;
+static int CPU = 0, Registers = 0, DMA[1] = {}, SnapCPU[1], SnapRegisters[1], SnapPPU[1], SnapDMA[1];
+static int SnapAPU[1], SnapAPURegisters[1], SnapSoundData[1], APURegistersUncached = 0;
+static int SnapSA1[1], SnapSA1Registers[1], s7snap = 0, SnapSPC7110Snap[1], srtcsnap = 0, SnapSRTCSnap[1];
+static uint8 VRAM[0x10000], RAM[0x20000], SRAM[0x20000], ROM_GLOBAL[0x8000];
+static const char *ROMFilename = "test.smc";
+
+static void S9xSetSoundMute(bool8) {}
+static void S9xSA1PackStatus() {}
+static void S9xSPC7110PreSaveState() {}
+static void S9xSRTCPreSaveState() {}
+static std::vector<std::string> g_frozen_names;
+static void FreezeStruct(STREAM, const char *name, void *, int *, int) {
+    g_frozen_names.push_back(name);
+}
+
+#include "snapshot_sut.inc"
+} // namespace snapshot_sut
+
+static bool test_snapshot_sa1_pcw_synced_before_freeze() {
+    using namespace snapshot_sut;
+    uint8 sa1_bank[0x10000] = {};
+    SA1.PCBase = sa1_bank;
+    SA1.PC = sa1_bank + 0x4567;
+    SA1Registers.PCw = 0x0000;
+    Settings.SA1 = TRUE;
+    Settings.C4 = FALSE;
+    Memory.C4RAM = nullptr;
+    g_frozen_names.clear();
+    MemStream s;
+    Freeze_Internal(&s);
+    if (SA1Registers.PCw != 0x4567) return false;
+    // Also check NULL PCBase does not overwrite PCw.
+    SA1.PCBase = nullptr;
+    SA1.PC = nullptr;
+    SA1Registers.PCw = 0xCAFE;
+    Freeze_Internal(&s);
+    return SA1Registers.PCw == 0xCAFE;
+}
+
+static bool test_snapshot_c4r_roundtrip_and_legacy_compat() {
+    using namespace snapshot_sut;
+    uint8 c4_orig[0x2000];
+    for (int i = 0; i < 0x2000; i++) c4_orig[i] = static_cast<uint8>((i * 37 + 13) & 0xff);
+    Settings.SA1 = FALSE;
+    Settings.C4 = TRUE;
+    Memory.C4RAM = c4_orig;
+
+    MemStream s;
+    FreezeBlock(&s, "C4R", Memory.C4RAM, 0x2000);
+    uint8 c4_restored[0x2000] = {};
+    s.pos = 0;
+    if (UnfreezeBlock(&s, "C4R", c4_restored, 0x2000) != SUCCESS) return false;
+    if (std::memcmp(c4_orig, c4_restored, 0x2000) != 0) return false;
+
+    // Legacy snapshot without C4R block: UnfreezeBlock returns WRONG_FORMAT without crashing or corrupting buffer.
+    MemStream empty;
+    uint8 c4_legacy[0x2000];
+    std::memset(c4_legacy, 0x5A, sizeof(c4_legacy));
+    if (UnfreezeBlock(&empty, "C4R", c4_legacy, 0x2000) != WRONG_FORMAT) return false;
+    return c4_legacy[0] == 0x5A && c4_legacy[0x1fff] == 0x5A;
+}
+
+static bool test_unfreezeblock_rejects_non_positive_len() {
+    using namespace snapshot_sut;
+    uint8 out[64] = {};
+    const char *bad_zero = "BLK:000000:";
+    const char *bad_neg = "BLK:-00010:";
+
+    MemStream s1;
+    s1.data.assign(bad_zero, bad_zero + 11);
+    g_read_stream_calls = 0;
+    if (UnfreezeBlock(&s1, "BLK", out, sizeof(out)) != WRONG_FORMAT) return false;
+    if (g_read_stream_calls != 1) return false; // only header read
+
+    MemStream s2;
+    s2.data.assign(bad_neg, bad_neg + 11);
+    g_read_stream_calls = 0;
+    if (UnfreezeBlock(&s2, "BLK", out, sizeof(out)) != WRONG_FORMAT) return false;
+    return g_read_stream_calls == 1; // rejected before payload READ_STREAM/malloc
+}
+
 int main() {
     RUN_TEST(test_mainloop_syncs_pcw_when_pcbase_valid);
     RUN_TEST(test_mainloop_guards_null_pcbase);
+    RUN_TEST(test_snapshot_sa1_pcw_synced_before_freeze);
+    RUN_TEST(test_snapshot_c4r_roundtrip_and_legacy_compat);
+    RUN_TEST(test_unfreezeblock_rejects_non_positive_len);
     std::printf("Total: %d passed, %d failed\n", g_tests_run - g_tests_failed, g_tests_failed);
     return g_tests_failed ? 1 : 0;
 }

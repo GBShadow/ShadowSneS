@@ -199,14 +199,14 @@ Todas as ambiguidades de escopo e trade-offs estão registradas abaixo (o usuár
 | BLD-06 | P1: Build Multi-Variante e Compatibilidade PSPSDK/GCC 15.2.0 | T1 | Verified |
 | BLD-07 | P1: Build Multi-Variante e Compatibilidade PSPSDK/GCC 15.2.0 | T1, T45 | Implementing |
 | CORE-01 | P1: Integridade do Núcleo SNES e Regressões dos Backports 1.53 | T10 | Verified |
-| CORE-02 | P1: Integridade do Núcleo SNES e Regressões dos Backports 1.53 | Design | Pending |
+| CORE-02 | P1: Integridade do Núcleo SNES e Regressões dos Backports 1.53 | T11 | Verified |
 | CORE-03 | P1: Integridade do Núcleo SNES e Regressões dos Backports 1.53 | Design | Pending |
 | CORE-04 | P1: Integridade do Núcleo SNES e Regressões dos Backports 1.53 | Design | Pending |
-| CORE-05 | P1: Integridade do Núcleo SNES e Regressões dos Backports 1.53 | Design | Pending |
+| CORE-05 | P1: Integridade do Núcleo SNES e Regressões dos Backports 1.53 | T11 | Verified |
 | CORE-06 | P1: Integridade do Núcleo SNES e Regressões dos Backports 1.53 | Design | Pending |
 | CORE-07 | P1: Integridade do Núcleo SNES e Regressões dos Backports 1.53 | Design | Pending |
 | CORE-08 | P1: Integridade do Núcleo SNES e Regressões dos Backports 1.53 | Design | Pending |
-| CORE-09 | P1: Integridade do Núcleo SNES e Regressões dos Backports 1.53 | Design | Pending |
+| CORE-09 | P1: Integridade do Núcleo SNES e Regressões dos Backports 1.53 | T11, T18 | Implementing |
 | PSP-01 | P1: Segurança de Memória, Threading e Saves na Camada PSP | Design | Pending |
 | PSP-02 | P1: Segurança de Memória, Threading e Saves na Camada PSP | Design | Pending |
 | PSP-03 | P1: Segurança de Memória, Threading e Saves na Camada PSP | Design | Pending |

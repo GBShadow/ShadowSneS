@@ -650,7 +650,8 @@ static void Freeze_Internal (STREAM stream)
     }
     if (Settings.SA1)
     {
-	// SA1Registers.PC = SA1.PC - SA1.PCBase;
+	if (SA1.PCBase)
+	    SA1Registers.PCw = (uint16)(SA1.PC - SA1.PCBase);
 	S9xSA1PackStatus ();
 	FreezeStruct (stream, "SA1", &SA1, SnapSA1, COUNT (SnapSA1));
 	FreezeStruct (stream, "SAR", &SA1Registers, SnapSA1Registers, 
@@ -678,6 +679,9 @@ static void Freeze_Internal (STREAM stream)
         FreezeStruct (stream, "BSX", &BSX, SnapBSX, COUNT (SnapBSX));
 	}
 #endif
+
+	if (Settings.C4 && Memory.C4RAM)
+		FreezeBlock (stream, "C4R", Memory.C4RAM, 0x2000);
 
     S9xSetSoundMute (FALSE);
 #ifdef ZSNES_FX
@@ -866,6 +870,10 @@ static int Unfreeze (STREAM stream)
 	}
 #endif
 
+	// Optional chunk: legacy snapshots without C4R remain compatible.
+	if (Settings.C4 && Memory.C4RAM)
+		UnfreezeBlock (stream, "C4R", Memory.C4RAM, 0x2000);
+
 #ifdef ME_SOUND
 	S9xFixSoundAfterSnapshotLoad ();
 #else    
@@ -929,6 +937,8 @@ void FreezeStruct (STREAM stream, const char *name, void *base, FreezeData *fiel
 
 //    uint8 *block = new uint8 [len];
     uint8 *block = (uint8*)malloc(len);
+    if (!block)
+	return;
     uint8 *ptr = block;
     uint16 word;
     uint32 dword;
@@ -1004,6 +1014,8 @@ void FreezeBlock (STREAM stream, const char *name, uint8 *block, int size)
 {
     char *buffer;// [512];
     buffer=(char*)malloc(512);
+    if (!buffer)
+	return;
     sprintf (buffer, "%s:%06d:", name, size);
     WRITE_STREAM (buffer, strlen (buffer), stream);
     WRITE_STREAM (block, size, stream);
@@ -1029,6 +1041,8 @@ int UnfreezeStruct (STREAM stream, const char *name, void *base, FreezeData *fie
 
 //    uint8 *block = new uint8 [len];
 	uint8 *block = (uint8*)malloc(len);
+	if (!block)
+	    return (WRONG_FORMAT);
     uint8 *ptr = block;
     uint16 word;
     uint32 dword;
@@ -1116,11 +1130,13 @@ int UnfreezeBlock (STREAM stream, const char *name, uint8 *block, int size)
     int tmp;
     
     if (READ_STREAM (buffer, 11, stream) != 11 ||
-	strncmp (buffer, name, 3) != 0 || buffer [3] != ':' ||
-	(len = atoi (&buffer [4])) == 0)
+	strncmp (buffer, name, 3) != 0 || buffer [3] != ':' || size < 0)
     {
-
-//	    S9xMessage(0,0,"Block length is 0");
+		return (WRONG_FORMAT);
+    }
+    buffer [11] = '\0';
+    if ((len = atoi (&buffer [4])) <= 0)
+    {
 		return (WRONG_FORMAT);
     }
 
@@ -1137,12 +1153,15 @@ int UnfreezeBlock (STREAM stream, const char *name, uint8 *block, int size)
 	
     if (rem)
     {
-//	char *junk = new char [rem];
 	char *junk = (char*)malloc(rem);
-	READ_STREAM (junk, rem, stream);
-//	delete junk;
+	if (!junk)
+	    return (WRONG_FORMAT);
+	if (READ_STREAM (junk, rem, stream) != rem)
+	{
+	    free(junk);
+	    return (WRONG_FORMAT);
+	}
 	free(junk);
-	
     }
 	
     return (SUCCESS);
@@ -1220,7 +1239,12 @@ bool8 S9xUnfreezeZSNES (const char *filename)
     if (!(fs = OPEN_STREAM (filename, "rb")))
 		return (FALSE);
 		
-	t=(uint8*)malloc(4096);		
+	t=(uint8*)malloc(4096);
+	if (!t)
+	{
+		CLOSE_STREAM (fs);
+		return (FALSE);
+	}
 	
     if (READ_STREAM (t, 64, fs) == 64 &&
 		strncmp ((char *) t, "ZSNES Save State File V0.6", 26) == 0)
