@@ -278,7 +278,8 @@ void S9xMainLoop (void)
 	}		
 #endif	
 	
-  // Registers.PC = CPU.PC - CPU.PCBase;
+  if (CPU.PCBase)
+    Registers.PCw = (uint16)(CPU.PC - CPU.PCBase);
     
   S9xPackStatus ();
       

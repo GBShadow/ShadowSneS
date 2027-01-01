@@ -64,6 +64,10 @@ def generate_extracted_headers(out_dir: Path) -> None:
         encoding="utf-8",
     )
 
+    cpuexec_src = (ROOT / "cpuexec_opti.cpp").read_text(encoding="utf-8", errors="replace")
+    mainloop_src = extract_c_function(cpuexec_src, r"void\s+S9xMainLoop\s*\(\s*void\s*\)\s*\{")
+    (out_dir / "cpuexec_opti_sut.inc").write_text(mainloop_src + "\n", encoding="utf-8")
+
 
 def main() -> int:
     ran = 0

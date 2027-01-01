@@ -358,8 +358,10 @@ T41 → T42 → T43 → T44 → T45
 
 **Done when**:
 
-- [ ] `cpuexec_opti.cpp:281` atualiza `Registers.PCw` ao sair de `S9xMainLoop` (quando `CPU.PCBase != NULL`)
-- [ ] Teste unitário em `tests/test_core_regressions.cpp` valida cálculo de `PCw` para PC não nulo e guarda para `PCBase == NULL` (2 testes passam)
+- [x] `cpuexec_opti.cpp:281` atualiza `Registers.PCw` ao sair de `S9xMainLoop` (quando `CPU.PCBase != NULL`)
+- [x] Teste unitário em `tests/test_core_regressions.cpp` valida cálculo de `PCw` para PC não nulo e guarda para `PCBase == NULL` (2 testes passam)
+
+**Status**: Done (verificado: `tests/run_host_tests.py` 7 passed, 0 failed; `cpuexec_opti.o` compilado em `pspdev/pspdev:latest` sem erros nem warnings)
 
 **Tests**: unit
 **Gate**: Quick
