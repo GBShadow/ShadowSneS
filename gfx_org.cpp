@@ -77,6 +77,24 @@ extern struct SLineMatrixData LineMatrixData [240];
 
 extern uint8  Mode7Depths [2];
 
+static inline uint16 *org_vram_wrap_u16(uint8 *vram_base, uint32 u16_offset)
+{
+	return (uint16 *)(vram_base + ((u16_offset & 0x7FFFU) << 1));
+}
+
+static inline uint16 *org_vram_offset_u16(uint8 *vram_base, const uint16 *base, uint32 delta_u16)
+{
+	uint32 off = (uint32)(base - (const uint16 *)vram_base);
+	return org_vram_wrap_u16(vram_base, off + delta_u16);
+}
+
+static inline uint32 org_clamp_line_index(int y)
+{
+	if (y < 0) return 0;
+	if (y >= 240) return 239;
+	return (uint32)y;
+}
+
 #define ON_MAIN(N) \
 (GPUPack.GFX.r212c & (1 << (N)) && \
 !(PPUPack.PPU.BG_Forced & (1 << (N))))
@@ -446,33 +464,22 @@ void orgDrawBackgroundMosaic (uint32 BGMode, uint32 bg, uint8 Z1, uint8 Z2)
     else
 	GPUPack.BG.StartPalette = 0;
 
-    SC0 = (uint16 *) &VRAM[PPUPack.PPU.BG[bg].SCBase << 1];
+    SC0 = org_vram_wrap_u16(VRAM, PPUPack.PPU.BG[bg].SCBase);
 
     if (PPUPack.PPU.BG[bg].SCSize & 1)
-	SC1 = SC0 + 1024;
+	SC1 = org_vram_offset_u16(VRAM, SC0, 1024);
     else
 	SC1 = SC0;
 
-	if((SC1-(unsigned short*)VRAM)>0x10000)
-		SC1-=0x10000;
-
-
     if (PPUPack.PPU.BG[bg].SCSize & 2)
-	SC2 = SC1 + 1024;
+	SC2 = org_vram_offset_u16(VRAM, SC1, 1024);
     else
 	SC2 = SC0;
 
-	if((SC2-(unsigned short*)VRAM)>0x10000)
-		SC2-=0x10000;
-
-
     if (PPUPack.PPU.BG[bg].SCSize & 1)
-	SC3 = SC2 + 1024;
+	SC3 = org_vram_offset_u16(VRAM, SC2, 1024);
     else
 	SC3 = SC2;
-
-	if((SC3-(unsigned short*)VRAM)>0x10000)
-		SC3-=0x10000;
 
     uint32 Lines;
     uint32 OffsetMask;
@@ -491,13 +498,14 @@ void orgDrawBackgroundMosaic (uint32 BGMode, uint32 bg, uint8 Z1, uint8 Z2)
 
     for (uint32 Y = GPUPack.GFX.StartY; Y <= GPUPack.GFX.EndY; Y += Lines)
     {
-	uint32 VOffset = LineData [Y].BG[bg].VOffset;
-	uint32 HOffset = LineData [Y].BG[bg].HOffset;
+	uint32 clampedY = org_clamp_line_index((int)Y);
+	uint32 VOffset = LineData [clampedY].BG[bg].VOffset;
+	uint32 HOffset = LineData [clampedY].BG[bg].HOffset;
 	uint32 MosaicOffset = Y % PPUPack.PPU.Mosaic;
 
-	for (Lines = 1; Lines < PPUPack.PPU.Mosaic - MosaicOffset; Lines++)
-	    if ((VOffset != LineData [Y + Lines].BG[bg].VOffset) ||
-		(HOffset != LineData [Y + Lines].BG[bg].HOffset))
+	for (Lines = 1; Lines < PPUPack.PPU.Mosaic - MosaicOffset && (clampedY + Lines) < 240; Lines++)
+	    if ((VOffset != LineData [clampedY + Lines].BG[bg].VOffset) ||
+		(HOffset != LineData [clampedY + Lines].BG[bg].HOffset))
 		break;
 
 	uint32 MosaicLine = VOffset + Y - MosaicOffset;
@@ -1007,32 +1015,22 @@ Z2)
 
     GPUPack.BG.StartPalette = 0;
 
-    SC0 = (uint16 *) &VRAM[PPUPack.PPU.BG[bg].SCBase << 1];
+    SC0 = org_vram_wrap_u16(VRAM, PPUPack.PPU.BG[bg].SCBase);
 
     if ((PPUPack.PPU.BG[bg].SCSize & 1))
-	SC1 = SC0 + 1024;
+	SC1 = org_vram_offset_u16(VRAM, SC0, 1024);
     else
 	SC1 = SC0;
 
-	if((SC1-(unsigned short*)VRAM)>0x10000)
-		SC1=(uint16*)&VRAM[(((uint8*)SC1)-VRAM)%0x10000];
-
     if ((PPUPack.PPU.BG[bg].SCSize & 2))
-	SC2 = SC1 + 1024;
+	SC2 = org_vram_offset_u16(VRAM, SC1, 1024);
     else
 	SC2 = SC0;
 
-		if((SC2-(unsigned short*)VRAM)>0x10000)
-		SC2=(uint16*)&VRAM[(((uint8*)SC2)-VRAM)%0x10000];
-
-
     if ((PPUPack.PPU.BG[bg].SCSize & 1))
-	SC3 = SC2 + 1024;
+	SC3 = org_vram_offset_u16(VRAM, SC2, 1024);
     else
 	SC3 = SC2;
-
-	if((SC3-(unsigned short*)VRAM)>0x10000)
-		SC3=(uint16*)&VRAM[(((uint8*)SC3)-VRAM)%0x10000];
 
 
     int Lines;
@@ -1040,12 +1038,12 @@ Z2)
 
     for (int Y = GPUPack.GFX.StartY; Y <= endy; Y += Lines)
     {
-	int y = Y;
+	int y = (int)org_clamp_line_index(Y);
 	uint32 VOffset = LineData [y].BG[bg].VOffset;
 	uint32 HOffset = LineData [y].BG[bg].HOffset;
 	int VirtAlign = (Y + VOffset) & 7;
 
-	for (Lines = 1; Lines < 8 - VirtAlign; Lines++)
+	for (Lines = 1; Lines < 8 - VirtAlign && (y + Lines) < 240; Lines++)
 	    if ((VOffset != LineData [y + Lines].BG[bg].VOffset) ||
 		(HOffset != LineData [y + Lines].BG[bg].HOffset))
 		break;
@@ -1356,24 +1354,16 @@ void orgDrawBackground (uint32 BGMode, uint32 bg, uint8 Z1, uint8 Z2)
     else
 	GPUPack.BG.StartPalette = 0;
 
-    SC0 = (uint16 *) &VRAM[PPUPack.PPU.BG[bg].SCBase << 1];
+    SC0 = org_vram_wrap_u16(VRAM, PPUPack.PPU.BG[bg].SCBase);
 
-    if (PPUPack.PPU.BG[bg].SCSize & 1)	SC1 = SC0 + 1024;
+    if (PPUPack.PPU.BG[bg].SCSize & 1)	SC1 = org_vram_offset_u16(VRAM, SC0, 1024);
     else	SC1 = SC0;
 
-	if(SC1>=(unsigned 
-short*)(VRAM+0x10000))		SC1=(uint16*)&VRAM[((uint8*)SC1-&VRAM[0])%0x10000];
-
-    if (PPUPack.PPU.BG[bg].SCSize & 2)	SC2 = SC1 + 1024;
+    if (PPUPack.PPU.BG[bg].SCSize & 2)	SC2 = org_vram_offset_u16(VRAM, SC1, 1024);
     else	SC2 = SC0;
 
-		if((SC2-(unsigned short*)VRAM)>0x10000)		SC2-=0x10000;
-
-
-    if (PPUPack.PPU.BG[bg].SCSize & 1)	SC3 = SC2 + 1024;
+    if (PPUPack.PPU.BG[bg].SCSize & 1)	SC3 = org_vram_offset_u16(VRAM, SC2, 1024);
     else	SC3 = SC2;
-
-	if((SC3-(unsigned short*)VRAM)>0x10000)		SC3-=0x10000;
 
 
     int Lines;
@@ -1393,13 +1383,14 @@ short*)(VRAM+0x10000))		SC1=(uint16*)&VRAM[((uint8*)SC1-&VRAM[0])%0x10000];
 
     for (uint32 Y = GPUPack.GFX.StartY; Y <= GPUPack.GFX.EndY; Y += Lines)
     {
-	uint32 VOffset = LineData [Y].BG[bg].VOffset;
-	uint32 HOffset = LineData [Y].BG[bg].HOffset;
+	uint32 clampedY = org_clamp_line_index((int)Y);
+	uint32 VOffset = LineData [clampedY].BG[bg].VOffset;
+	uint32 HOffset = LineData [clampedY].BG[bg].HOffset;
 	int VirtAlign = (Y + VOffset) & 7;
 
-	for (Lines = 1; Lines < 8 - VirtAlign; Lines++)
-	    if ((VOffset != LineData [Y + Lines].BG[bg].VOffset) ||
-		(HOffset != LineData [Y + Lines].BG[bg].HOffset))
+	for (Lines = 1; Lines < 8 - VirtAlign && (clampedY + Lines) < 240; Lines++)
+	    if ((VOffset != LineData [clampedY + Lines].BG[bg].VOffset) ||
+		(HOffset != LineData [clampedY + Lines].BG[bg].HOffset))
 		break;
 
 	if (Y + Lines > GPUPack.GFX.EndY)

@@ -240,6 +240,14 @@ def generate_extracted_headers(out_dir: Path) -> None:
     tile_store = extract_c_function(tile_src, r"static\s+inline\s+int\s+tile_cache_store_is_blank\s*\([^)]*\)\s*\{")
     (out_dir / "tile_psp_sut.inc").write_text(tile_store + "\n", encoding="utf-8")
 
+    gfx_org_src = (ROOT / "gfx_org.cpp").read_text(encoding="utf-8", errors="replace")
+    org_vwrap = extract_c_function(gfx_org_src, r"static\s+inline\s+uint16\s*\*org_vram_wrap_u16\s*\([^)]*\)\s*\{")
+    org_voff = extract_c_function(gfx_org_src, r"static\s+inline\s+uint16\s*\*org_vram_offset_u16\s*\([^)]*\)\s*\{")
+    org_lclamp = extract_c_function(gfx_org_src, r"static\s+inline\s+uint32\s+org_clamp_line_index\s*\([^)]*\)\s*\{")
+    (out_dir / "gfx_org_sut.inc").write_text(
+        "\n\n".join([org_vwrap, org_voff, org_lclamp]) + "\n", encoding="utf-8"
+    )
+
 
 def build_unzip_objects(out_dir: Path) -> list[str]:
     """Compile real unzip.c and minimal zlib objects for host testing."""

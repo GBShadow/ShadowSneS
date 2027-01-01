@@ -1197,8 +1197,10 @@ T41 → T42 → T43 → T44 → T45
 
 **Done when**:
 
-- [ ] Nenhum ponteiro `SC*` sai de `[VRAM, VRAM + 0x8000)` nem `LineData` excede `239`
-- [ ] Teste unitário de wraparound em `tests/test_psp_ui_regressions.cpp` (1 novo teste passa)
+- [x] Nenhum ponteiro `SC*` sai de `[VRAM, VRAM + 0x8000)` nem `LineData` excede `239`
+- [x] Teste unitário de wraparound em `tests/test_psp_ui_regressions.cpp` (1 novo teste passa)
+
+**Status**: Done (verificado: `tests/run_host_tests.py` 66 passed, 0 failed; `gfx_org.o` e todos os `.o` de `user` compilados em `pspdev/pspdev:latest`; link de `snes9xTYL.elf` bloqueado por 4 erros pré-existentes fora do escopo T40: `menu_modified`, `pg_drawframe`, `_Z9FxEmulatem`, `inflateReset2`)
 
 **Tests**: unit
 **Gate**: Build

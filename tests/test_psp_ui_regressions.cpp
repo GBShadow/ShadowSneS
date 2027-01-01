@@ -736,6 +736,29 @@ static bool test_tile_psp_null_cache_ptr_safe() {
     return tile_cache_store_is_blank(nullptr, 1) != 0;
 }
 
+// --- T40: gfx_org.cpp VRAM wraparound and LineData clamp ---
+namespace gfx_org_sut {
+typedef unsigned char uint8;
+typedef unsigned short uint16;
+typedef unsigned int uint32;
+#include "gfx_org_sut.inc"
+} // namespace gfx_org_sut
+
+static bool test_gfx_org_vram_wrap_and_line_clamp() {
+    using namespace gfx_org_sut;
+    alignas(16) uint8 vram[0x10000] = {};
+    uint16 *base = reinterpret_cast<uint16 *>(vram);
+    uint16 *sc0 = org_vram_wrap_u16(vram, 0x7E00);
+    uint16 *sc1 = org_vram_offset_u16(vram, sc0, 1024);
+    uint16 *sc2 = org_vram_offset_u16(vram, sc1, 1024);
+    uint16 *sc3 = org_vram_offset_u16(vram, sc2, 1024);
+    if (sc1 < base || sc1 >= base + 0x8000) return false;
+    if (sc2 < base || sc2 >= base + 0x8000) return false;
+    if (sc3 < base || sc3 >= base + 0x8000) return false;
+    if (sc1 != base + 0x0200 || sc2 != base + 0x0600 || sc3 != base + 0x0A00) return false;
+    return org_clamp_line_index(240) == 239 && org_clamp_line_index(-2) == 0;
+}
+
 int main() {
     RUN_TEST(test_loadfname_without_extension_does_not_crash);
     RUN_TEST(test_getstate_closes_only_when_open_succeeds);
@@ -766,6 +789,7 @@ int main() {
     RUN_TEST(test_gfx_psp_fix_obj_vertex_budget_includes_clipcount);
     RUN_TEST(test_tile_psp_stores_blank_tile_value_2);
     RUN_TEST(test_tile_psp_null_cache_ptr_safe);
+    RUN_TEST(test_gfx_org_vram_wrap_and_line_clamp);
     std::printf("Total: %d passed, %d failed\n", g_tests_run - g_tests_failed, g_tests_failed);
     return g_tests_failed ? 1 : 0;
 }
