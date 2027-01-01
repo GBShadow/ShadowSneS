@@ -249,9 +249,18 @@ int NoiseFreq [32] = {
 #define LAST_SAMPLE 0xffffff
 #define JUST_PLAYED_LAST_SAMPLE(c) ((c)->sample_pointer >= LAST_SAMPLE)
 
+static inline int32 S9xASL (int32 val, unsigned int sh) {
+  return (int32) ((uint32) val << sh);
+}
+
 static inline uint8 *S9xGetSampleAddress (int sample_number) {
   uint32 addr = (((((APUPack.APU.DSP))[APU_DIR] << 8) + (sample_number << 2)) & 0xffff);
   return (((IAPU.RAM)) + addr);
+}
+
+static inline uint16 S9xReadSampleDirWord (int sample_number, uint32 offset) {
+  uint32 addr = (((((APUPack.APU.DSP))[APU_DIR] << 8) + (sample_number << 2) + offset) & 0xffff);
+  return (uint16) (IAPU.RAM [addr] | (IAPU.RAM [(addr + 1) & 0xffff] << 8));
 }
 
 void S9xAPUSetEndOfSample (int i, Channel *ch) {
@@ -362,7 +371,10 @@ void S9xSetEchoDelay (int delay) {
 		SoundData.echo_buffer_size=24000;
 	}
 
-	if (SoundData.echo_buffer_size) SoundData.echo_ptr %= SoundData.echo_buffer_size;
+	if (SoundData.echo_buffer_size) {
+		SoundData.echo_ptr %= SoundData.echo_buffer_size;
+		if (SoundData.echo_ptr < 0) SoundData.echo_ptr += SoundData.echo_buffer_size;
+	}
 	else SoundData.echo_ptr = 0;
 	S9xSetEchoEnable (APUPack.APU.DSP[APU_EON]);
 	
@@ -501,8 +513,7 @@ void S9xSetSoundSample (int channel, uint16 sample_number)
 		ch->needs_decode = TRUE;
 		ch->last_block = FALSE;
 		ch->previous [0] = ch->previous[1] = 0;
-		uint8 *dir = S9xGetSampleAddress (sample_number);
-		ch->block_pointer = READ_WORD (dir);
+		ch->block_pointer = S9xReadSampleDirWord (sample_number, 0);
 		ch->sample_pointer = 0;
 		ch->state = keep;
     }
@@ -572,11 +583,11 @@ void AltDecodeBlock (Channel *ch) {
     case 0:
 		for (i = 8; i != 0; i--) {
 			sample1 = *compressed++;
-			sample2 = sample1 << 4;
+			sample2 = (signed char) S9xASL (sample1, 4);
 			sample2 >>= 4;
 			sample1 >>= 4;
-			*raw++ = ((int32) sample1 << shift);
-			*raw++ = ((int32) sample2 << shift);
+			*raw++ = S9xASL (sample1, shift);
+			*raw++ = S9xASL (sample2, shift);
 		}
 		prev1 = *(raw - 2);
 		prev0 = *(raw - 1);
@@ -584,54 +595,54 @@ void AltDecodeBlock (Channel *ch) {
     case 1:
 		for (i = 8; i != 0; i--) {
 			sample1 = *compressed++;
-			sample2 = sample1 << 4;
+			sample2 = (signed char) S9xASL (sample1, 4);
 			sample2 >>= 4;
 			sample1 >>= 4;
 			prev0 = (int16) prev0;
-			*raw++ = prev1 = ((int32) sample1 << shift) + prev0 - (prev0 >> 4);
+			*raw++ = prev1 = S9xASL (sample1, shift) + prev0 - (prev0 >> 4);
 			prev1 = (int16) prev1;
-			*raw++ = prev0 = ((int32) sample2 << shift) + prev1 - (prev1 >> 4);
+			*raw++ = prev0 = S9xASL (sample2, shift) + prev1 - (prev1 >> 4);
 		}
 		break;
     case 2:
 		for (i = 8; i != 0; i--) {
 			sample1 = *compressed++;
-			sample2 = sample1 << 4;
+			sample2 = (signed char) S9xASL (sample1, 4);
 			sample2 >>= 4;
 			sample1 >>= 4;
 			
-			out = (sample1 << shift) - prev1 + (prev1 >> 4);
+			out = S9xASL (sample1, shift) - prev1 + (prev1 >> 4);
 			prev1 = (int16) prev0;
 			prev0 &= ~3;
-			*raw++ = prev0 = out + (prev0 << 1) - (prev0 >> 5) - 
+			*raw++ = prev0 = out + S9xASL (prev0, 1) - (prev0 >> 5) - 
 				(prev0 >> 4);
 			
-			out = (sample2 << shift) - prev1 + (prev1 >> 4);
+			out = S9xASL (sample2, shift) - prev1 + (prev1 >> 4);
 			prev1 = (int16) prev0;
 			prev0 &= ~3;
-			*raw++ = prev0 = out + (prev0 << 1) - (prev0 >> 5) -
+			*raw++ = prev0 = out + S9xASL (prev0, 1) - (prev0 >> 5) -
 				(prev0 >> 4);
 		}
 		break;
     case 3:
 		for (i = 8; i != 0; i--) {
 			sample1 = *compressed++;
-			sample2 = sample1 << 4;
+			sample2 = (signed char) S9xASL (sample1, 4);
 			sample2 >>= 4;
 			sample1 >>= 4;
-			out = (sample1 << shift);
+			out = S9xASL (sample1, shift);
 			
 			out = out - prev1 + (prev1 >> 3) + (prev1 >> 4);
 			prev1 = (int16) prev0;
 			prev0 &= ~3;
-			*raw++ = prev0 = out + (prev0 << 1) - (prev0 >> 3) - 
+			*raw++ = prev0 = out + S9xASL (prev0, 1) - (prev0 >> 3) - 
 				(prev0 >> 4) - (prev1 >> 6);
 			
-			out = (sample2 << shift);
+			out = S9xASL (sample2, shift);
 			out = out - prev1 + (prev1 >> 3) + (prev1 >> 4);
 			prev1 = (int16) prev0;
 			prev0 &= ~3;
-			*raw++ = prev0 = out + (prev0 << 1) - (prev0 >> 3) - 
+			*raw++ = prev0 = out + S9xASL (prev0, 1) - (prev0 >> 3) - 
 				(prev0 >> 4) - (prev1 >> 6);
 		}
 		break;
@@ -677,20 +688,20 @@ void AltDecodeBlock2 (Channel *ch) {
     case 0:
 		for (i = 8; i != 0; i--) {
 			sample1 = *compressed++;
-			sample2 = sample1 << 4;
+			sample2 = (signed char) S9xASL (sample1, 4);
 			//Sample 2 = Bottom Nibble, Sign Extended.
 			sample2 >>= 4;
 			//Sample 1 = Top Nibble, shifted down and Sign Extended.
 			sample1 >>= 4;
 			
-			out = (int32)(sample1 << shift);
+			out = S9xASL (sample1, shift);
 			
 			prev1 = prev0;
 			prev0 = out;
 			CLIP16(out);
 			*raw++ = (int16)out;
 			
-			out = (int32)(sample2 << shift);
+			out = S9xASL (sample2, shift);
 			
 			prev1 = prev0;
 			prev0 = out;
@@ -701,12 +712,12 @@ void AltDecodeBlock2 (Channel *ch) {
     case 1:
 		for (i = 8; i != 0; i--) {
 			sample1 = *compressed++;
-			sample2 = sample1 << 4;
+			sample2 = (signed char) S9xASL (sample1, 4);
 			//Sample 2 = Bottom Nibble, Sign Extended.
 			sample2 >>= 4;
 			//Sample 1 = Top Nibble, shifted down and Sign Extended.
 			sample1 >>= 4;
-			out = (int32)(sample1 << shift);
+			out = S9xASL (sample1, shift);
 			out += (int32)((prev0 * 15)>>4);
 			
 			prev1 = prev0;
@@ -714,7 +725,7 @@ void AltDecodeBlock2 (Channel *ch) {
 			CLIP16(out);
 			*raw++ = (int16)out;
 			
-			out = (int32)(sample2 << shift);
+			out = S9xASL (sample2, shift);
 			out += (int32)((prev0 * 15)>>4);
 			
 			prev1 = prev0;
@@ -726,19 +737,19 @@ void AltDecodeBlock2 (Channel *ch) {
     case 2:
 		for (i = 8; i != 0; i--) {
 			sample1 = *compressed++;
-			sample2 = sample1 << 4;
+			sample2 = (signed char) S9xASL (sample1, 4);
 			//Sample 2 = Bottom Nibble, Sign Extended.
 			sample2 >>= 4;
 			//Sample 1 = Top Nibble, shifted down and Sign Extended.
 			sample1 >>= 4;
 			
-			out = ((sample1 << shift) * 256 + (prev0 & ~0x2) * 488 - prev1 * 240) >> 8;
+			out = (S9xASL (sample1, shift) * 256 + (prev0 & ~0x2) * 488 - prev1 * 240) >> 8;
 			
 			prev1 = prev0;
 			prev0 = (int16)out;
 			*raw++ = (int16)out;
 			
-			out = ((sample2 << shift) * 256 + (prev0 & ~0x2) * 488 - prev1 * 240) >> 8;
+			out = (S9xASL (sample2, shift) * 256 + (prev0 & ~0x2) * 488 - prev1 * 240) >> 8;
 			
 			prev1 = prev0;
 			prev0 = (int16)out;
@@ -749,12 +760,12 @@ void AltDecodeBlock2 (Channel *ch) {
     case 3:
 		for (i = 8; i != 0; i--) {
 			sample1 = *compressed++;
-			sample2 = sample1 << 4;
+			sample2 = (signed char) S9xASL (sample1, 4);
 			//Sample 2 = Bottom Nibble, Sign Extended.
 			sample2 >>= 4;
 			//Sample 1 = Top Nibble, shifted down and Sign Extended.
 			sample1 >>= 4;
-			out = (int32)(sample1 << shift);
+			out = S9xASL (sample1, shift);
 			out += (int32)(prev0 * 115/64 - prev1 * 13/16);
 			
 			prev1 = prev0;
@@ -763,7 +774,7 @@ void AltDecodeBlock2 (Channel *ch) {
 			CLIP16(out);
 			*raw++ = (int16)out;
 			
-			out = (int32)(sample2 << shift);
+			out = S9xASL (sample2, shift);
 			out += (int32)(prev0 * 115/64 - prev1 * 13/16);
 			
 			prev1 = prev0;
@@ -796,6 +807,7 @@ void DecodeBlock (Channel *ch) {
 		ch->last_block = TRUE;
 		ch->loop = FALSE;
 		ch->block = ch->decoded;
+		memset ((void *) ch->decoded, 0, sizeof (int16) * 16);
 		return;
 	}
   signed char *compressed = (signed char *) &((IAPU.RAM)) [ch->block_pointer];
@@ -820,7 +832,7 @@ void DecodeBlock (Channel *ch) {
 	
 	for (i = 8; i != 0; i--) {
 		sample1 = *compressed++;
-		sample2 = sample1 << 4;
+		sample2 = (signed char) S9xASL (sample1, 4);
 		//Sample 2 = Bottom Nibble, Sign Extended.
 		sample2 >>= 4;
 		//Sample 1 = Top Nibble, shifted down and Sign Extended.
@@ -828,7 +840,7 @@ void DecodeBlock (Channel *ch) {
 		if (invalid_header) { sample1>>=3; sample2>>=3; }
 		
 		for (int nybblesmp = 0; nybblesmp<2; nybblesmp++) {
-			out=(((nybblesmp) ? sample2 : sample1) << shift);
+			out = S9xASL ((nybblesmp) ? sample2 : sample1, shift);
 			out >>= 1;
 			
 			switch(filter) {
@@ -848,15 +860,15 @@ void DecodeBlock (Channel *ch) {
 				
 				default:
 					// Method3 - [Delta]+[Smp-1](115/64)-[Smp-2](13/16)
-					out+=(prev0)+((-(prev0 + (prev0<<2) + (prev0<<3)))>>7)-(prev1>>1)+((prev1+(prev1>>1))>>4);
+					out+=(prev0)+((-(prev0 + S9xASL(prev0,2) + S9xASL(prev0,3)))>>7)-(prev1>>1)+((prev1+(prev1>>1))>>4);
 					break;				
 			}
 			CLIP16(out);
 			//CLIP17(out);
-			*raw++ = (signed short)(out<<1);
+			*raw++ = (signed short) S9xASL (out, 1);
 			// *raw++ = (signed short)(out);
 			prev1=(signed short)prev0;
-			prev0=(signed short)(out<<1);
+			prev0=(signed short) S9xASL (out, 1);
 			// prev0=(signed short)(out);
 		}
 	}
@@ -887,7 +899,7 @@ void MixStereo (int sample_count) {
 			ch->sample = ch->block[0];
 			ch->sample_pointer = freq0 >> FIXED_POINT_SHIFT;
 			if (ch->sample_pointer == 0) ch->sample_pointer = 1;
-			if (ch->sample_pointer > SOUND_DECODE_LENGTH) ch->sample_pointer = SOUND_DECODE_LENGTH - 1;
+			if (ch->sample_pointer >= SOUND_DECODE_LENGTH) ch->sample_pointer = SOUND_DECODE_LENGTH - 1;
 
 			ch->next_sample=ch->block[ch->sample_pointer];
 			ch->interpolate = 0;
@@ -1058,8 +1070,7 @@ void MixStereo (int sample_count) {
 							} else {
 								S9xAPUSetEndX (J);
 								ch->last_block = FALSE;
-								uint8 *dir = S9xGetSampleAddress (ch->sample_number);
-								ch->block_pointer = READ_WORD(dir + 2);
+								ch->block_pointer = S9xReadSampleDirWord (ch->sample_number, 2);
 							}
 						}
 						DecodeBlock (ch);
@@ -1073,8 +1084,12 @@ void MixStereo (int sample_count) {
 						ch->sample = (int16) (ch->sample + (((ch->next_sample - ch->sample) *  (long) (ch->count)) / (long) FIXED_POINT));
 					} else ch->interpolate = 0;
 				} else {
-					for (;VL > 0; VL--) if (((stSoundStatus.noise_gen) <<= 1) & 0x80000000L) (stSoundStatus.noise_gen) ^= 0x0040001L;
-					ch->sample = ((stSoundStatus.noise_gen) << 17) >> 17;
+					for (;VL > 0; VL--) {
+						uint32 ng = (uint32) stSoundStatus.noise_gen << 1;
+						if (ng & 0x80000000U) ng ^= 0x0040001U;
+						stSoundStatus.noise_gen = (int32) ng;
+					}
+					ch->sample = S9xASL (stSoundStatus.noise_gen, 17) >> 17;
 					ch->interpolate = 0;
 				}
 							
@@ -1108,7 +1123,7 @@ void S9xResetSound (bool8 full)
 {
 	
 	memset(&Echo,0,24000*4);
-	memset(DummyEchoBuffer,0,SOUND_BUFFER_SIZE*4);
+	if (DummyEchoBuffer) memset(DummyEchoBuffer,0,SOUND_BUFFER_SIZE*4);
 	memset(&MixBuffer,0,SOUND_BUFFER_SIZE*4);
 	memset(EchoBuffer,0,SOUND_BUFFER_SIZE*4);
 	memset(&wave,0,SOUND_BUFFER_SIZE*4);
@@ -1207,7 +1222,10 @@ void S9xAllocSound () {
 
 void S9xFreeSound () {
 //	free(Echo);
-	free(DummyEchoBuffer);
+	if (DummyEchoBuffer) {
+		free(DummyEchoBuffer);
+		DummyEchoBuffer = NULL;
+	}
 //	free(MixBuffer);
 //	free(EchoBuffer);
 //	free(wave);
@@ -1326,8 +1344,7 @@ void S9xPlaySample (int channel)
     ch->needs_decode = TRUE;
     ch->last_block = FALSE;
     ch->previous [0] = ch->previous[1] = 0;
-    uint8 *dir = S9xGetSampleAddress (ch->sample_number);
-    ch->block_pointer = READ_WORD (dir);
+    ch->block_pointer = S9xReadSampleDirWord (ch->sample_number, 0);
     ch->sample_pointer = 0;
     ch->env_error = 0;
     ch->next_sample = 0;
@@ -1402,6 +1419,14 @@ void S9xMixSamples (uint8 *buffer, int sample_count)
     int J;
     int I;
 
+    if (sample_count <= 0)
+        return;
+    if (sample_count > SOUND_BUFFER_SIZE)
+        sample_count = SOUND_BUFFER_SIZE;
+    sample_count &= ~1;
+    if (sample_count == 0)
+        return;
+
     if (!(stSoundStatus.mute_sound))
     {    	    	
 			memset (&MixBuffer, 0, sample_count * 4);
@@ -1429,7 +1454,9 @@ void S9xMixSamples (uint8 *buffer, int sample_count)
 		else
 		{
 			if (SoundData.echo_enable && SoundData.echo_buffer_size)
-			{								
+			{
+				SoundData.echo_ptr %= SoundData.echo_buffer_size;
+				if (SoundData.echo_ptr < 0) SoundData.echo_ptr += SoundData.echo_buffer_size;
 				
 				{
 					

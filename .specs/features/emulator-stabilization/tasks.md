@@ -637,9 +637,11 @@ T41 → T42 → T43 → T44 → T45
 
 **Done when**:
 
-- [ ] Nenhum acesso OOB em `ch->decoded[16]`, `IAPU.RAM[0x10000]`, `Echo` ou `Buffer`
-- [ ] Shifts negativos convertidos para aritmética unsigned/segura
-- [ ] Testes unitários em `tests/test_io_audio_regressions.cpp` cobrem `sample_pointer == 16`, loop em `0xFFFF`, `echo_ptr < 0` e `sample_count` ímpar/acima do buffer (4 novos testes passam)
+- [x] Nenhum acesso OOB em `ch->decoded[16]`, `IAPU.RAM[0x10000]`, `Echo` ou `Buffer`
+- [x] Shifts negativos convertidos para aritmética unsigned/segura
+- [x] Testes unitários em `tests/test_io_audio_regressions.cpp` cobrem `sample_pointer == 16`, loop em `0xFFFF`, `echo_ptr < 0` e `sample_count` ímpar/acima do buffer (4 novos testes passam)
+
+**Status**: Done (verificado: `tests/run_host_tests.py` 28 passed, 0 failed; `soundux.o` compilado em `pspdev/pspdev:latest` sem erros nem warnings)
 
 **Tests**: unit
 **Gate**: Quick

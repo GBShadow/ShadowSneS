@@ -123,6 +123,17 @@ def generate_extracted_headers(out_dir: Path) -> None:
     me_end = spc700_src.index("#if 0", me_start)
     (out_dir / "spc700_me_sut.inc").write_text(spc700_src[me_start:me_end] + "\n#endif\n", encoding="utf-8")
 
+    soundux_src = (ROOT / "soundux.cpp").read_text(encoding="utf-8", errors="replace")
+    s_asl = extract_c_function(soundux_src, r"static\s+inline\s+int32\s+S9xASL\s*\([^)]*\)\s*\{")
+    s_dir = extract_c_function(soundux_src, r"static\s+inline\s+uint16\s+S9xReadSampleDirWord\s*\([^)]*\)\s*\{")
+    s_echo = extract_c_function(soundux_src, r"void\s+S9xSetEchoDelay\s*\([^)]*\)\s*\{")
+    s_decode = extract_c_function(soundux_src, r"void\s+DecodeBlock\s*\([^)]*\)\s*\{")
+    s_mixst = extract_c_function(soundux_src, r"void\s+MixStereo\s*\([^)]*\)\s*\{")
+    s_mix = extract_c_function(soundux_src, r"void\s+S9xMixSamples\s*\([^)]*\)\s*\{")
+    (out_dir / "soundux_sut.inc").write_text(
+        "\n\n".join([s_asl, s_dir, s_echo, s_decode, s_mixst, s_mix]) + "\n", encoding="utf-8"
+    )
+
 
 def main() -> int:
     ran = 0

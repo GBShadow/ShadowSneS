@@ -219,7 +219,7 @@ Todas as ambiguidades de escopo e trade-offs estão registradas abaixo (o usuár
 | AV-01 | P1: Segurança de ZIP, Cheats, OpenSPC++ e Som | Design | Pending |
 | AV-02 | P1: Segurança de ZIP, Cheats, OpenSPC++ e Som | Design | Pending |
 | AV-03 | P1: Segurança de ZIP, Cheats, OpenSPC++ e Som | Design | Pending |
-| AV-04 | P1: Segurança de ZIP, Cheats, OpenSPC++ e Som | T9, T20 | Implementing |
+| AV-04 | P1: Segurança de ZIP, Cheats, OpenSPC++ e Som | T9, T20 | Verified |
 | AV-05 | P2: Estabilidade de Adhoc, PRXs, Blitter, Menu e Gráficos | Design | Pending |
 | AV-06 | P2: Estabilidade de Adhoc, PRXs, Blitter, Menu e Gráficos | Design | Pending |
 | QA-01 | P1: Gate Estático `cppcheck` e Regressão Automatizada | Design | Pending |

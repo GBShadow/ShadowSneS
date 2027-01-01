@@ -215,9 +215,183 @@ static bool test_apu_execute2_terminates_when_cycles_stalled() {
            Uncache_APU_Cycles == -50 && apu_event1[0] == 0 && apu_event1[1] == 0;
 }
 
+// --- T20: soundux.cpp bounds, BRR wrap, negative echo_ptr, sample_count clamp ---
+namespace soundux_sut {
+typedef int16_t int16;
+typedef int32_t int32;
+
+static constexpr int SOUND_DECODE_LENGTH = 16;
+static constexpr int SOUND_BUFFER_SIZE = 64;
+static constexpr int NUM_CHANNELS = 8;
+static constexpr int FIXED_POINT_SHIFT = 16;
+static constexpr int FIXED_POINT = 1 << FIXED_POINT_SHIFT;
+static constexpr int FIXED_POINT_REMAINDER = FIXED_POINT - 1;
+static constexpr int LAST_SAMPLE = 0xffffff;
+static constexpr int SOUND_SILENT = 0, SOUND_ATTACK = 1, SOUND_DECAY = 2, SOUND_SUSTAIN = 3, SOUND_RELEASE = 4, SOUND_GAIN = 5, SOUND_INCREASE_LINEAR = 6, SOUND_INCREASE_BENT_LINE = 7, SOUND_DECREASE_LINEAR = 8, SOUND_DECREASE_EXPONENTIAL = 9;
+static constexpr int SOUND_SAMPLE = 0, SOUND_NOISE = 1;
+static constexpr int MODE_NONE = 0, MODE_RELEASE = 1, MODE_GAIN = 2;
+static constexpr int MAX_ENVELOPE_HEIGHT = 127;
+static constexpr int ENVX_SHIFT = 24;
+static constexpr int VOL16_SHIFT = 15;
+static constexpr int APU_DIR = 0x5d, APU_NON = 0x3d, APU_EON = 0x4d;
+
+#define CLIP16(v) do { if ((v) < -32768) (v) = -32768; else if ((v) > 32767) (v) = 32767; } while (0)
+#define JUST_PLAYED_LAST_SAMPLE(c) ((c)->sample_pointer >= LAST_SAMPLE)
+#define PITCH_MOD(F, M) ((F) * ((((unsigned long)(M)) + 0x800000) >> 16) >> 7)
+
+struct Channel {
+    int state = SOUND_SILENT, mode = MODE_NONE, type = SOUND_SAMPLE;
+    int left_vol_level = 127, right_vol_level = 127;
+    int volume_left = 127, volume_right = 127;
+    unsigned long frequency = FIXED_POINT * 32;
+    uint32 count = 0, env_error = 0, erate = 0;
+    int32 envx = 0, envxx = 0, envx_target = 0;
+    int32 sustain_level = 0, sustain_rate = 0, decay_rate = 0;
+    int16 decoded[SOUND_DECODE_LENGTH] = {};
+    int16 *block = decoded;
+    int16 sample = 0, next_sample = 0, interpolate = 0;
+    int32 previous[2] = {0, 0};
+    uint32 block_pointer = 0;
+    uint32 sample_pointer = 0;
+    int sample_number = 0;
+    bool8 last_block = FALSE, loop = FALSE, needs_decode = FALSE;
+    int *echo_buf_ptr = nullptr;
+};
+struct SSoundData {
+    int echo_buffer_size = 0;
+    int echo_ptr = 0;
+    int echo_feedback = 0;
+    int echo_enable = 0;
+    int no_filter = 1;
+    int pitch_mod = 0;
+    int master_volume[2] = {127, 127};
+    int echo_volume[2] = {64, 64};
+    Channel channels[NUM_CHANNELS];
+};
+struct SStSoundStatus {
+    int playback_rate = 32000;
+    int mute_sound = 0;
+    uint32 sound_switch = 0xff;
+    int32 noise_gen = 1;
+};
+struct SAPU { uint8 DSP[0x80] = {}; };
+struct SAPUPack { SAPU APU; };
+struct SIAPU { uint8 RAM[0x10000] = {}; };
+struct SSettings { int AltSampleDecode = 0; int InterpolatedSound = 0; };
+
+static SSoundData SoundData;
+static SStSoundStatus stSoundStatus;
+static SAPUPack APUPack;
+static SIAPU IAPU;
+static SSettings Settings;
+static int MixBuffer[SOUND_BUFFER_SIZE];
+static int EchoBuffer[SOUND_BUFFER_SIZE];
+static int wave[SOUND_BUFFER_SIZE];
+static int Echo[24000];
+static int FilterTaps[8] = {};
+static int Loop[16] = {};
+static int Z = 0;
+
+static void S9xSetEchoEnable(uint8) {}
+static void S9xMessage(int, int, const char *) {}
+static void S9xAPUSetEndOfSample(int, Channel *ch) { ch->state = SOUND_SILENT; }
+static void S9xAPUSetEndX(int) {}
+static void S9xSetEnvRate(Channel *, unsigned long, int, int) {}
+static void AltDecodeBlock(Channel *) {}
+static void AltDecodeBlock2(Channel *) {}
+
+#include "soundux_sut.inc"
+
+#undef CLIP16
+#undef JUST_PLAYED_LAST_SAMPLE
+#undef PITCH_MOD
+} // namespace soundux_sut
+
+static bool test_soundux_sample_pointer_clamped_at_decode_length() {
+    using namespace soundux_sut;
+    SoundData = SSoundData{};
+    stSoundStatus = SStSoundStatus{};
+    Settings = SSettings{};
+    Channel *ch = &SoundData.channels[0];
+    ch->state = SOUND_SUSTAIN;
+    ch->needs_decode = TRUE;
+    ch->block_pointer = 0x1000;
+    ch->echo_buf_ptr = EchoBuffer;
+    // freq0 = 16 << 16 gives freq0 * 2017 >> 11 ~= 15.75; use 17 << 16 so sample_pointer >= 16.
+    ch->frequency = static_cast<unsigned long>(17u << FIXED_POINT_SHIFT);
+    std::memset(IAPU.RAM + 0x1000, 0, 9);
+    // Sentinel right after decoded[16] would be read if sample_pointer == 16 was allowed.
+    ch->decoded[15] = 1234;
+    MixStereo(0);
+    // After fix, sample_pointer is clamped to SOUND_DECODE_LENGTH - 1 (15).
+    return ch->sample_pointer == static_cast<uint32>(SOUND_DECODE_LENGTH - 1);
+}
+
+static bool test_soundux_brr_dir_wraps_within_ram() {
+    using namespace soundux_sut;
+    std::memset(IAPU.RAM, 0, sizeof(IAPU.RAM));
+    APUPack.APU.DSP[APU_DIR] = 0xFF;
+    // sample_number = 63 => (0xFF00 + 252) = 0xFFFC; sample_number = 63 + offset 3 => 0xFFFF!
+    IAPU.RAM[0xFFFF] = 0x34;
+    IAPU.RAM[0x0000] = 0x12;
+    uint16 wrapped = S9xReadSampleDirWord(63, 3);
+    // Also check DecodeBlock zeroes ch->decoded on OOB block_pointer.
+    Channel ch;
+    std::memset(ch.decoded, 0x55, sizeof(ch.decoded));
+    ch.block_pointer = 0xFFF8;
+    DecodeBlock(&ch);
+    bool zeroed = true;
+    for (int i = 0; i < 16; i++) if (ch.decoded[i] != 0) zeroed = false;
+    return wrapped == 0x1234 && zeroed && ch.last_block == TRUE && ch.loop == FALSE;
+}
+
+static bool test_soundux_echo_ptr_negative_normalized() {
+    using namespace soundux_sut;
+    SoundData = SSoundData{};
+    stSoundStatus = SStSoundStatus{};
+    SoundData.echo_ptr = -5;
+    S9xSetEchoDelay(1); // echo_buffer_size = 1024
+    if (SoundData.echo_ptr < 0 || SoundData.echo_ptr >= SoundData.echo_buffer_size) return false;
+    int expected = (-5 % 1024) + 1024;
+    if (SoundData.echo_ptr != expected) return false;
+
+    // Also test S9xMixSamples directly with negative echo_ptr (e.g. corrupt snapshot).
+    SoundData.echo_enable = 1;
+    SoundData.echo_ptr = -3;
+    uint8 out[SOUND_BUFFER_SIZE * 2] = {};
+    S9xMixSamples(out, 4);
+    return SoundData.echo_ptr >= 0 && SoundData.echo_ptr < SoundData.echo_buffer_size;
+}
+
+static bool test_soundux_mixsamples_clamps_and_evens_count() {
+    using namespace soundux_sut;
+    SoundData = SSoundData{};
+    stSoundStatus = SStSoundStatus{};
+    stSoundStatus.mute_sound = 1;
+    uint8 out[(SOUND_BUFFER_SIZE + 16) * 2];
+    std::memset(out, 0xAA, sizeof(out));
+    // Request more than SOUND_BUFFER_SIZE and odd count.
+    S9xMixSamples(out, SOUND_BUFFER_SIZE + 15);
+    // Only the first SOUND_BUFFER_SIZE samples (SOUND_BUFFER_SIZE * 2 bytes) may be written.
+    for (int i = 0; i < SOUND_BUFFER_SIZE * 2; i++) {
+        if (out[i] != 0) return false;
+    }
+    for (int i = SOUND_BUFFER_SIZE * 2; i < static_cast<int>(sizeof(out)); i++) {
+        if (out[i] != 0xAA) return false;
+    }
+    // Odd small count (e.g., 5 -> clamped down to 4 samples = 8 bytes).
+    std::memset(out, 0xBB, sizeof(out));
+    S9xMixSamples(out, 5);
+    return out[7] == 0 && out[8] == 0xBB;
+}
+
 int main() {
     RUN_TEST(test_apu_init_reset_deinit_lifecycle);
     RUN_TEST(test_apu_execute2_terminates_when_cycles_stalled);
+    RUN_TEST(test_soundux_sample_pointer_clamped_at_decode_length);
+    RUN_TEST(test_soundux_brr_dir_wraps_within_ram);
+    RUN_TEST(test_soundux_echo_ptr_negative_normalized);
+    RUN_TEST(test_soundux_mixsamples_clamps_and_evens_count);
     std::printf("Total: %d passed, %d failed\n", g_tests_run - g_tests_failed, g_tests_failed);
     return g_tests_failed ? 1 : 0;
 }
