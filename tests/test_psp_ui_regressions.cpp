@@ -2,6 +2,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <ctime>
 #include <string>
 #include <strings.h>
 #include <vector>
@@ -350,6 +351,100 @@ static bool test_filer_empty_dir_never_negative_sel() {
     return sel == 4 && top == 0;
 }
 
+// --- T29: psp/menu.c show_batteryinfo, menu_inputName, menu_pick_music_index ---
+namespace menu_sut {
+static int os9x_timezone = 0;
+static int os9x_daylsavings = 0;
+static int g_bat_temp = 123;
+static int g_bat_life = 305;
+enum {
+    MENU_TITLE_GENERIC_BAT_TIME = 0,
+    MENU_TITLE_GENERIC_BAT_TEMP = 1,
+    MENU_TITLE_GENERIC_BAT = 2,
+    MENU_TITLE_GENERIC_BAT_PLG = 3,
+    MENU_TITLE_GENERIC_BAT_CHRG = 4,
+    MENU_TITLE_GENERIC_BAT_LOW = 5
+};
+static const char *s9xTYL_msg[6] = {
+    " (%dh%02d)",
+    " %dC",
+    "BAT",
+    "[AC]",
+    "[C]",
+    "[LOW]"
+};
+static char g_last_bat_info[128] = {};
+static void sceKernelLibcTime(time_t *t) { *t = 123456; }
+static int scePowerIsBatteryExist() { return 1; }
+static int scePowerGetBatteryLifeTime() { return g_bat_life; }
+static int scePowerGetBatteryTemp() { return g_bat_temp; }
+static int scePowerIsPowerOnline() { return 0; }
+static int scePowerIsBatteryCharging() { return 0; }
+static int scePowerIsLowBattery() { return 0; }
+static int scePowerGetBatteryLifePercent() { return 88; }
+static void mh_print(int, int, const char *s, int) {
+    std::snprintf(g_last_bat_info, sizeof(g_last_bat_info), "%s", s);
+}
+static constexpr int TOTAL_TBL = 2;
+static const unsigned short map[TOTAL_TBL][2] = {
+    { 'A', 0x0041 },
+    { 0x82A0, 0x3042 },
+};
+#include "menu_sut.inc"
+} // namespace menu_sut
+
+static bool test_menu_show_batteryinfo_en_ja_ch_no_overflow() {
+    using namespace menu_sut;
+    const char *temp_fmts[] = {
+        " %dC",                    // EN
+        " \xE6\xB8\xA9\xE5\xBA\xA6:%d\xE2\x84\x83", // JA UTF-8/multibyte long format
+        " \xE6\xB8\xA9\xE5\xBA\xA6:%dC"             // CH
+    };
+    g_bat_temp = 125; // 3-digit temperature
+    for (int i = 0; i < 3; i++) {
+        menu_sut::s9xTYL_msg[MENU_TITLE_GENERIC_BAT_TEMP] = temp_fmts[i];
+        // show_batteryinfo updates every 16 calls; run 16 calls to force refresh.
+        g_last_bat_info[0] = '\0';
+        for (int c = 0; c < 16; c++) show_batteryinfo();
+        if (std::strlen(g_last_bat_info) == 0 || std::strstr(g_last_bat_info, "125") == nullptr) {
+            return false;
+        }
+    }
+    return true;
+}
+
+static bool test_menu_inputname_clamps_to_21_and_big_endian_sjis() {
+    using namespace menu_sut;
+    unsigned short in[30];
+    for (int i = 0; i < 25; i++) in[i] = 0x3042; // 2 bytes each
+    in[25] = 0;
+    char name[26];
+    std::memset(name, 0xCC, sizeof(name));
+    menu_osk_decode_to_sjis_clamped(in, name, 21);
+    if (std::strlen(name) != 20) return false; // 10 * 2 bytes = 20 <= 21
+    // Big-endian Shift-JIS: 0x82 then 0xA0.
+    if (static_cast<unsigned char>(name[0]) != 0x82 || static_cast<unsigned char>(name[1]) != 0xA0) return false;
+    if (name[20] != '\0') return false;
+    for (int i = 21; i < 26; i++) {
+        if (static_cast<unsigned char>(name[i]) != 0xCC) return false;
+    }
+    return true;
+}
+
+static bool test_menu_pick_music_zero_tracks() {
+    using namespace menu_sut;
+    return menu_pick_music_index(0, 0, 1) == -1 &&
+           menu_pick_music_index(0, 0, 0) == -1 &&
+           menu_pick_music_index(-3, 0, 1) == -1;
+}
+
+static bool test_menu_pick_music_one_track() {
+    using namespace menu_sut;
+    return menu_pick_music_index(1, 0, 1) == 0 &&
+           menu_pick_music_index(1, 0, 0) == 0 &&
+           menu_pick_music_index(1, 5, 1) == 0;
+}
+
 int main() {
     RUN_TEST(test_loadfname_without_extension_does_not_crash);
     RUN_TEST(test_getstate_closes_only_when_open_succeeds);
@@ -360,6 +455,10 @@ int main() {
     RUN_TEST(test_psp_save_filename_without_slash_or_dot);
     RUN_TEST(test_filer_sjis_copy_preserves_trail_bytes);
     RUN_TEST(test_filer_empty_dir_never_negative_sel);
+    RUN_TEST(test_menu_show_batteryinfo_en_ja_ch_no_overflow);
+    RUN_TEST(test_menu_inputname_clamps_to_21_and_big_endian_sjis);
+    RUN_TEST(test_menu_pick_music_zero_tracks);
+    RUN_TEST(test_menu_pick_music_one_track);
     std::printf("Total: %d passed, %d failed\n", g_tests_run - g_tests_failed, g_tests_failed);
     return g_tests_failed ? 1 : 0;
 }

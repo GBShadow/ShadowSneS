@@ -890,9 +890,11 @@ T41 → T42 → T43 → T44 → T45
 
 **Done when**:
 
-- [ ] `psp/menu.o` compila em `pspdev/pspdev:latest` sem erro
-- [ ] `cppcheck` reporta `0` `oppositeInnerCondition` e `0` `invalidPrintfArgType_sint` em `psp/menu.c`
-- [ ] Testes unitários em `tests/test_psp_ui_regressions.cpp` cobrem `show_batteryinfo` em EN/JA/CH, `menu_inputName` >22 chars, e seleção aleatória com 0 e 1 música (4 novos testes passam)
+- [x] `psp/menu.o` compila em `pspdev/pspdev:latest` sem erro
+- [x] `cppcheck` reporta `0` `oppositeInnerCondition` e `0` `invalidPrintfArgType_sint` em `psp/menu.c`
+- [x] Testes unitários em `tests/test_psp_ui_regressions.cpp` cobrem `show_batteryinfo` em EN/JA/CH, `menu_inputName` >22 chars, e seleção aleatória com 0 e 1 música (4 novos testes passam)
+
+**Status**: Done (verificado: `tests/run_host_tests.py` 49 passed, 0 failed; `cppcheck` 0 avisos em `psp/menu.c`; `psp/menu.o` compilado em `pspdev/pspdev:latest` sem erros)
 
 **Tests**: unit
 **Gate**: Static

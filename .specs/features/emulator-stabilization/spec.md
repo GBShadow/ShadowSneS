@@ -191,7 +191,7 @@ Todas as ambiguidades de escopo e trade-offs estão registradas abaixo (o usuár
 
 | Requirement ID | Story | Phase | Status |
 | --- | --- | --- | --- |
-| BLD-01 | P1: Build Multi-Variante e Compatibilidade PSPSDK/GCC 15.2.0 | T6, T8, T23, T27, T28, T29 | Implementing |
+| BLD-01 | P1: Build Multi-Variante e Compatibilidade PSPSDK/GCC 15.2.0 | T6, T8, T23, T27, T28, T29 | Verified |
 | BLD-02 | P1: Build Multi-Variante e Compatibilidade PSPSDK/GCC 15.2.0 | T27 | Verified |
 | BLD-03 | P1: Build Multi-Variante e Compatibilidade PSPSDK/GCC 15.2.0 | T7 | Verified |
 | BLD-04 | P1: Build Multi-Variante e Compatibilidade PSPSDK/GCC 15.2.0 | T3, T4, T9 | Verified |
@@ -209,12 +209,12 @@ Todas as ambiguidades de escopo e trade-offs estão registradas abaixo (o usuár
 | CORE-09 | P1: Integridade do Núcleo SNES e Regressões dos Backports 1.53 | T11, T18 | Verified |
 | PSP-01 | P1: Segurança de Memória, Threading e Saves na Camada PSP | T19, T27 | Verified |
 | PSP-02 | P1: Segurança de Memória, Threading e Saves na Camada PSP | T27 | Verified |
-| PSP-03 | P1: Segurança de Memória, Threading e Saves na Camada PSP | T27 | Implementing |
+| PSP-03 | P1: Segurança de Memória, Threading e Saves na Camada PSP | T27, T29 | Verified |
 | PSP-04 | P1: Segurança de Memória, Threading e Saves na Camada PSP | T28 | Implementing |
-| PSP-05 | P1: Segurança de Memória, Threading e Saves na Camada PSP | T7, T8, T27, T29 | Implementing |
+| PSP-05 | P1: Segurança de Memória, Threading e Saves na Camada PSP | T7, T8, T27, T29 | Verified |
 | PSP-06 | P2: Estabilidade de Adhoc, PRXs, Blitter, Menu e Gráficos | Design | Pending |
 | PSP-07 | P2: Estabilidade de Adhoc, PRXs, Blitter, Menu e Gráficos | Design | Pending |
-| PSP-08 | P2: Estabilidade de Adhoc, PRXs, Blitter, Menu e Gráficos | Design | Pending |
+| PSP-08 | P2: Estabilidade de Adhoc, PRXs, Blitter, Menu e Gráficos | T28, T29 | Implementing |
 | PSP-09 | P2: Estabilidade de Adhoc, PRXs, Blitter, Menu e Gráficos | Design | Pending |
 | AV-01 | P1: Segurança de ZIP, Cheats, OpenSPC++ e Som | T24 | Verified |
 | AV-02 | P1: Segurança de ZIP, Cheats, OpenSPC++ e Som | T25, T26 | Verified |

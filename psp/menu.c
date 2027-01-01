@@ -359,8 +359,8 @@ static int savestate(){
 	else {
   		strcpy(ext,".za0");
   		ext[3]=state_slot+48;
-  		os9x_save(ext);
 	}
+	os9x_save(ext);
 	return 1;
 }
 
@@ -435,15 +435,23 @@ static int menu_viewfile(char *mode) {
 				if (!f) return 0;
 				fseek(f,0,SEEK_END);
 				fsize=ftell(f);
+				if (fsize < 0) {
+					fclose(f);
+					return 0;
+				}
 				fseek(f,0,SEEK_SET);
-				txtdata=(char*)malloc(fsize+2);
+				txtdata=(char*)malloc((size_t)fsize+2);
 				if (!txtdata) {
 					fclose(f);
 					msgBoxLines(s9xTYL_msg[ERR_OUT_OF_MEM], 60);
 					return 0;
 				}
-				fread(txtdata,1,fsize,f);
+				fsize = (int)fread(txtdata,1,(size_t)fsize,f);
 				fclose(f);
+				if (fsize < 0) {
+					free(txtdata);
+					return 0;
+				}
 				txtdata[fsize]=0;
 				txtdata[fsize+1]=1;
 
@@ -451,20 +459,19 @@ static int menu_viewfile(char *mode) {
 				// 'lineify' it
 				lines=0;
 				dosmode=0;
-				while (*p) {
+				while (p < txtdata + fsize && *p) {
 					i=0;
 					//get new line
-					while ((p[i]!=0x0D)&&(p[i]!=0x0A)&&(p[i])) i++;
+					while (p + i < txtdata + fsize && (p[i]!=0x0D)&&(p[i]!=0x0A)&&(p[i])) i++;
 					//if line carriage return, skip it & put a '0' / end of string
-					if (p[i]==0x0D) {//DOS or MAC
+					if (p + i < txtdata + fsize && p[i]==0x0D) {//DOS or MAC
 						p[i]=0;i++;
-						if (p[i]==0x0A) {//DOS
+						if (p + i < txtdata + fsize && p[i]==0x0A) {//DOS
 							p[i]=0; //0x0D 0x0A
 							i++;
 							dosmode=1;
 						}
-					}
-					if (p[i]==0x0A) {//UNIX
+					} else if (p + i < txtdata + fsize && p[i]==0x0A) {//UNIX
 						p[i]=0;i++;
 					}
 					lines++;
@@ -1251,7 +1258,7 @@ void show_batteryinfo()
 
 	struct tm *tsys;
 	time_t cur_time;
-	char lifeTimeStr[16], tempStr[8];
+	char lifeTimeStr[32], tempStr[32];
 	int lifeTime, temp;
 
 	if (!((update_infos >> 3) & 1)) {
@@ -1263,18 +1270,18 @@ void show_batteryinfo()
 			//if exists battery, gather infos
 			lifeTime = scePowerGetBatteryLifeTime();
 			if (lifeTime > 0)
-				sprintf(lifeTimeStr, s9xTYL_msg[MENU_TITLE_GENERIC_BAT_TIME],
+				snprintf(lifeTimeStr, sizeof(lifeTimeStr), s9xTYL_msg[MENU_TITLE_GENERIC_BAT_TIME],
 					lifeTime / 60, lifeTime % 60);
 			else
 				lifeTimeStr[0] = 0;
 
 			temp = scePowerGetBatteryTemp();
 			if (temp > 0)
-				sprintf(tempStr, s9xTYL_msg[MENU_TITLE_GENERIC_BAT_TEMP], temp);
+				snprintf(tempStr, sizeof(tempStr), s9xTYL_msg[MENU_TITLE_GENERIC_BAT_TEMP], temp);
 			else
 				tempStr[0] = 0;
 
-			sprintf(bat_info, "%02d%c%02d %s:%s%s%s %02d%%%s%s",
+			snprintf(bat_info, sizeof(bat_info), "%02d%c%02d %s:%s%s%s %02d%%%s%s",
 				tsys->tm_hour, (tsys->tm_sec & 1 ? ':' : ' '), tsys->tm_min,
 				s9xTYL_msg[MENU_TITLE_GENERIC_BAT],
 				(scePowerIsPowerOnline() ? s9xTYL_msg[MENU_TITLE_GENERIC_BAT_PLG] : ""),
@@ -1283,7 +1290,7 @@ void show_batteryinfo()
 				scePowerGetBatteryLifePercent(),
 				lifeTimeStr, tempStr);
 		} else
-			sprintf(bat_info, "%02d%c%02d",
+			snprintf(bat_info, sizeof(bat_info), "%02d%c%02d",
 				tsys->tm_hour, (tsys->tm_sec & 1 ? ':' : ' '), tsys->tm_min);
 	}
 
@@ -1357,6 +1364,18 @@ int menu_current_xmb_index_entry[MENU_XMB_ICONS_NB]={
 };
 
 
+static int menu_pick_music_index(int count, int cur_idx, int random_mode) {
+	if (count <= 0) return -1;
+	if (count == 1) return 0;
+	if (random_mode == 1) {
+		int num = rand() % count;
+		if (num == cur_idx) num = (num + 1) % count;
+		return num;
+	}
+	if (cur_idx < 0 || cur_idx >= count - 1) return 0;
+	return cur_idx + 1;
+}
+
 static void menu_startmusic(){
 	unzFile zip_file;
 	unz_file_info unzinfo;
@@ -1371,26 +1390,27 @@ static void menu_startmusic(){
 	if (zip_file) {
 		unz_global_info pglobal_info;
 		int num;
-		struct timeval now;
+		SceKernelTimeval now;
 		sceKernelLibcGettimeofday( &now, 0 );
 		srand((now.tv_usec+now.tv_sec*1000000));
 
-		unzGetGlobalInfo(zip_file,&pglobal_info);
-		if (os9x_menumusic==1) {
-			do {
-				num=rand()%pglobal_info.number_entry;
-			} while (num==menu_musicidx);
-			menu_musicidx=num;
-		} else {
-			if (menu_musicidx>=pglobal_info.number_entry-1) num=menu_musicidx=0;
-			else num=++menu_musicidx;
+		if (unzGetGlobalInfo(zip_file,&pglobal_info) != UNZ_OK || pglobal_info.number_entry <= 0) {
+			unzClose(zip_file);
+			return;
 		}
+		num = menu_pick_music_index((int)pglobal_info.number_entry, menu_musicidx, os9x_menumusic);
+		if (num < 0) {
+			unzClose(zip_file);
+			return;
+		}
+		menu_musicidx = num;
 
 		unzGoToFirstFile(zip_file);
 		while (num--) {
 			unzGoToNextFile(zip_file);
 		}
 		if (unzGetCurrentFileInfo(zip_file, &unzinfo, str_tmp, sizeof(str_tmp), NULL, 0, NULL, 0) != UNZ_OK) {
+			unzClose(zip_file);
 			return;
 		}
 		unzOpenCurrentFile (zip_file);
@@ -1399,6 +1419,11 @@ static void menu_startmusic(){
 
 		menu_musiclen = unzinfo.uncompressed_size;
 		menu_musicdata = (char *)malloc(menu_musiclen);
+		if (!menu_musicdata) {
+			unzCloseCurrentFile(zip_file);
+			unzClose(zip_file);
+			return;
+		}
 		unzReadCurrentFile(zip_file,(void*)menu_musicdata, menu_musiclen, NULL);
     unzCloseCurrentFile (zip_file);
     unzClose (zip_file);
@@ -2045,7 +2070,7 @@ static int menu_gamma(char *mode){
 	int to_exit=0;
 	int new_value=os9x_gammavalue;
 	if (mode) {
-		sprintf(mode,"%d",os9x_gammavalue);
+		sprintf(mode,"%u",os9x_gammavalue);
 		return 0;
 	}
 
@@ -2433,11 +2458,8 @@ static int menu_loadstate(char *mode) {
 	menu_cnt2=0;
 	msgBoxLines(s9xTYL_msg[MENU_STATE_SCANNING], 0);
 	for (i=0;i<10;i++) {
-		if (i==10) strcpy(ext,".zat");
-  	else {
   		strcpy(ext,".za0");
   		ext[3]=i+48;
-  	}
 		slot_occupied_[i]=os9x_getstate(ext,slot_fileinfo_[i]);
 		if (!slot_occupied_[i]) {
 			memset(os9x_savestate_mini_[i],0,128*120*2);
@@ -2613,11 +2635,8 @@ static int menu_savestate(char *mode) {
 	msgBoxLines(s9xTYL_msg[MENU_STATE_SCANNING], 0);
 
 	for (i=0;i<10;i++) {
-		if (i==10) strcpy(ext,".zat");
-  	else {
   		strcpy(ext,".za0");
   		ext[3]=i+48;
-  	}
 		slot_occupied_[i]=os9x_getstate(ext,slot_fileinfo_[i]);
 		if (!slot_occupied_[i]) {
 			memset(os9x_savestate_mini_[i],0,128*120*2);
@@ -2790,11 +2809,8 @@ static int menu_deletestate(char *mode) {
 	msgBoxLines(s9xTYL_msg[MENU_STATE_SCANNING], 0);
 
 	for (i=0;i<10;i++) {
-		if (i==10) strcpy(ext,".zat");
-  	else {
   		strcpy(ext,".za0");
   		ext[3]=i+48;
-  	}
 		slot_occupied_[i]=os9x_getstate(ext,slot_fileinfo_[i]);
 		if (!slot_occupied_[i]) {
 			memset(os9x_savestate_mini_[i],0,128*120*2);
@@ -2954,11 +2970,44 @@ static int menu_deletestate(char *mode) {
 	return retval;
 }
 
+static void menu_osk_decode_to_sjis_clamped(const unsigned short *outtext, char *name, size_t max_chars) {
+	size_t i, j = 0;
+	int k;
+	if (!name) return;
+	if (!outtext || max_chars == 0) {
+		name[0] = 0;
+		return;
+	}
+	for (i = 0; outtext[i] && j < max_chars; i++) {
+		for (k = 0; k < TOTAL_TBL; k++) {
+			if (outtext[i] == map[k][1]) {
+				int code = map[k][0];
+				if (code > 0xFF) {
+					if (j + 2 > max_chars) {
+						name[j] = 0;
+						return;
+					}
+					name[j++] = (char)(code >> 8);
+					name[j++] = (char)(code & 0xFF);
+				} else {
+					name[j++] = (char)(code & 0xFF);
+				}
+				break;
+			}
+		}
+		if (k == TOTAL_TBL) {
+			name[j++] = '?';
+		}
+	}
+	name[j] = 0;
+}
+
 static void menu_inputName(char *name) {
 	SceCtrlData paddata;
 	//int oldmenufx;
 	int exit_osk;
 	unsigned char key,name_pos;
+	const unsigned char max_name_len = 21; // Cheat.c[i].name has 22 bytes incl. NUL
 	//oldmenufx=os9x_menufx;
 	//os9x_menufx=1;
 
@@ -2971,7 +3020,7 @@ static void menu_inputName(char *name) {
 			danzeff_moveTo(20,20);
 			exit_osk=0;
 			name_pos=0;
-			while (name[name_pos]) name_pos++;
+			while (name_pos < max_name_len && name[name_pos]) name_pos++;
 			while (!exit_osk) {
 				menu_basic(-1);
 				sceCtrlPeekBufferPositive(&paddata, 1);
@@ -2985,10 +3034,9 @@ static void menu_inputName(char *name) {
 						name[name_pos]=0;
 						break;
 					default:
-						if (key>=32) {
-							name[name_pos]=key;
-							if (name_pos<127) name_pos++;
-								name[name_pos]=0;
+						if (key>=32 && name_pos < max_name_len) {
+							name[name_pos++]=key;
+							name[name_pos]=0;
 						}
 						break;
 				}
@@ -3007,9 +3055,10 @@ static void menu_inputName(char *name) {
 		SceUtilityOskParams osk;
 
 		unsigned const char *src = (unsigned const char *)s9xTYL_msg[MENU_CHEATS_ENTERNAME];
-		for (i = 0; *src; i++) {
+		for (i = 0; *src && i < 127; i++) {
 			if ((0x80 < *src && *src < 0xA0) || (0xDF < *src && *src < 0xF0)) {
 				k = *src++;
+				if (!*src) break;
 				k += *src++ << 8;
 			}
 			else k = *src++;
@@ -3031,12 +3080,12 @@ static void menu_inputName(char *name) {
 		data[0].desc = desc;
 		data[0].intext = intext;
 		data[0].outtextlength = 128; // sizeof(outtext) / sizeof(unsigned short)
-		data[0].outtextlimit = 21; // just allow n chars
+		data[0].outtextlimit = max_name_len; // just allow n chars
 		data[0].outtext = outtext;
 
 		memset(intext,0,128*2);
-		for(i = 0; name[i]; i++) {
-			intext[i]=name[i];
+		for(i = 0; i < max_name_len && name[i]; i++) {
+			intext[i]=(unsigned char)name[i];
 		}
 
 		memset(&osk, 0, sizeof(osk));
@@ -3093,18 +3142,7 @@ static void menu_inputName(char *name) {
 
 		if (data[0].result!=PSP_UTILITY_OSK_RESULT_CHANGED) return;
 
-		j=0;
-		for(i = 0; data[0].outtext[i]; i++) {
-			for (k=0;k<TOTAL_TBL;k++) {
-				if (data[0].outtext[i]==map[k][1]) {
-					name[j++]=map[k][0]&0xFF;
-					if (map[k][0] > 0xFF) name[j++]=map[k][0]>>8;
-					break;
-				}
-			}
-			if (k == TOTAL_TBL) name[j++]='?';
-		}
-		name[j]=0;
+		menu_osk_decode_to_sjis_clamped(data[0].outtext, name, max_name_len);
 	}
 	//os9x_menufx=oldmenufx;
 
@@ -3250,14 +3288,19 @@ static int menu_selcode() {
 	int cheats_prevmsg_len = strlen(cheats_prevmsg_str);
 
 	if (!Cheat.num_cheats) return -1;
+	if (cheats_first < 0 || cheats_first >= (int)Cheat.num_cheats) {
+		cheats_first = 0;
+	}
 
 	for (;;) {
 		menu_basic(1);
 		cpt++;
 
-		cheats_nextpage_available = Cheat.num_cheats - cheats_first > 15;
+		cheats_nextpage_available = (int)Cheat.num_cheats - cheats_first > 15;
 		cheats_cur = cheats_first;
-		cheats_dispnum = cheats_nextpage_available ? 15 : Cheat.num_cheats - cheats_first;
+		cheats_dispnum = cheats_nextpage_available ? 15 : (int)Cheat.num_cheats - cheats_first;
+		if (sel >= cheats_dispnum) sel = cheats_dispnum > 0 ? cheats_dispnum - 1 : 0;
+		if (sel < 0) sel = 0;
 
 		pgFillBoxHalfer(280, 13, 479, 28 + cheats_dispnum * 10 + 3);
 
@@ -3288,17 +3331,26 @@ static int menu_selcode() {
 				os9x_beep1();
 			}
 		} else if (new_pad & PSP_CTRL_DOWN) {
-			if (sel < Cheat.num_cheats - 1) {
+			if (sel < cheats_dispnum - 1) {
 				sel++;
 				os9x_beep1();
 			}
 		} else	if (new_pad & PSP_CTRL_RTRIGGER){
-			if (cheats_nextpage_available) cheats_first += 15;
+			if (cheats_nextpage_available) {
+				cheats_first += 15;
+				sel = 0;
+			}
 		} else if (new_pad & PSP_CTRL_LTRIGGER){
-			if (cheats_first) cheats_first -= 15;
+			if (cheats_first >= 15) {
+				cheats_first -= 15;
+				sel = 0;
+			} else {
+				cheats_first = 0;
+			}
 		} else if (new_pad & os9x_btn_positive_code) {
 			cheats_modified = 1;
 			os9x_beep1();
+			if (cheats_first + sel >= (int)Cheat.num_cheats) return -1;
 			return cheats_first + sel;
 		} else if (new_pad&os9x_btn_negative_code) {
 			os9x_beep1();
@@ -3357,6 +3409,9 @@ static int menu_removecode(char *mode) {
 	if (sel < 0) return 0;
 
 	S9xDeleteCheat(sel);
+	if (cheats_first >= (int)Cheat.num_cheats) {
+		cheats_first = Cheat.num_cheats > 0 ? (((int)Cheat.num_cheats - 1) / 15) * 15 : 0;
+	}
 
 	return 0;
 }
@@ -3637,7 +3692,9 @@ static int menu_swapbg(char *mode) {
 	int new_value=bg_img_num;
 	int retval=0;
 	int to_exit=0;
-	unsigned long limit = get_background_num() - 1;
+	int bg_count = get_background_num();
+	if (bg_count <= 0) return 0;
+	unsigned long limit = (unsigned long)(bg_count - 1);
 
 	menu_panel_pos=479;
 	menu_cnt2=0;
