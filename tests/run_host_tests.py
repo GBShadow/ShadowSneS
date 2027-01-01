@@ -105,6 +105,14 @@ def generate_extracted_headers(out_dir: Path) -> None:
     )
     (out_dir / "spc7110_sut.inc").write_text(postload_fn + "\n", encoding="utf-8")
 
+    memmap_src = (ROOT / "memmap.cpp").read_text(encoding="latin-1")
+    mem_init_fn = extract_c_function(memmap_src, r"bool8\s+CMemory::Init\s*\(\s*\)\s*\{")
+    mem_init_fn = mem_init_fn.replace("::SRAM", "SRAM")
+    mem_deinit_fn = extract_c_function(memmap_src, r"void\s+CMemory::Deinit\s*\(\s*\)\s*\{")
+    (out_dir / "memmap_sut.inc").write_text(
+        mem_init_fn + "\n\n" + mem_deinit_fn + "\n", encoding="utf-8"
+    )
+
 
 def main() -> int:
     ran = 0

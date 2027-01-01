@@ -554,10 +554,12 @@ T41 → T42 → T43 → T44 → T45
 
 **Done when**:
 
-- [ ] Nenhum `memset`/`ZeroMemory` ocorre antes do NULL check de `ROM_GLOBAL`/`ROM`
-- [ ] `TileCache8[TILE_2BIT/4BIT/8BIT]` é verificado (não duplicar `TileCached`)
-- [ ] `TileCached` é zerado em `MAX_*_TILES * 2` bytes
-- [ ] Teste unitário de invariante de inicialização em `tests/test_core_regressions.cpp` (1 novo teste passa)
+- [x] Nenhum `memset`/`ZeroMemory` ocorre antes do NULL check de `ROM_GLOBAL`/`ROM`
+- [x] `TileCache8[TILE_2BIT/4BIT/8BIT]` é verificado (não duplicar `TileCached`)
+- [x] `TileCached` é zerado em `MAX_*_TILES * 2` bytes
+- [x] Teste unitário de invariante de inicialização em `tests/test_core_regressions.cpp` (1 novo teste passa)
+
+**Status**: Done (verificado: `tests/run_host_tests.py` 21 passed, 0 failed; `memmap.o` compilado em `pspdev/pspdev:latest` sem erros)
 
 **Tests**: unit
 **Gate**: Quick

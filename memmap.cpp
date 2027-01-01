@@ -260,8 +260,12 @@ bool8 CMemory::Init ()
 		MAX_ROM_SIZE = 0x600000;
 		ROM_GLOBAL = (uint8 *)malloc(MAX_ROM_SIZE + 0x200 + 0x8000);
 	}
-	memset(ROM_GLOBAL, 0, MAX_ROM_SIZE + 0x200 + 0x8000);
-	ROM = ROM_GLOBAL + 0x8000;
+	if (ROM_GLOBAL) {
+		memset(ROM_GLOBAL, 0, MAX_ROM_SIZE + 0x200 + 0x8000);
+		ROM = ROM_GLOBAL + 0x8000;
+	} else {
+		ROM = NULL;
+	}
 #ifdef _BSX_151_
 	BSRAM = ROM + 0x400000;
 	BIOSROM = ROM + 0x300000;
@@ -284,15 +288,22 @@ bool8 CMemory::Init ()
     IPPU.TileCache8 [TILE_4BIT] = (uint8 *) malloc (MAX_4BIT_TILES * (64));
     IPPU.TileCache8 [TILE_8BIT] = (uint8 *) malloc (MAX_8BIT_TILES * (64));
     IPPU.TileCached [TILE_2BIT] = (uint8 *) malloc ((MAX_2BIT_TILES+MAX_4BIT_TILES+MAX_8BIT_TILES) * 2);
-    IPPU.TileCached [TILE_4BIT] = IPPU.TileCached [TILE_2BIT]+MAX_2BIT_TILES * 2;
-    IPPU.TileCached [TILE_8BIT] = IPPU.TileCached [TILE_4BIT]+MAX_4BIT_TILES * 2;
+    if (IPPU.TileCached [TILE_2BIT]) {
+        IPPU.TileCached [TILE_4BIT] = IPPU.TileCached [TILE_2BIT]+MAX_2BIT_TILES * 2;
+        IPPU.TileCached [TILE_8BIT] = IPPU.TileCached [TILE_4BIT]+MAX_4BIT_TILES * 2;
+    } else {
+        IPPU.TileCached [TILE_4BIT] = NULL;
+        IPPU.TileCached [TILE_8BIT] = NULL;
+    }
 //   DEBUGS("9f");
     
     
-    if (/*!Echo||!DummyEchoBuffer||!MixBuffer||!EchoBuffer||*/!sdd1_buffer || !C4RAM || /*!ROM_GLOBAL || !RAM || !SRAM || !VRAM ||*/ !ROM ||
+    if (/*!Echo||!DummyEchoBuffer||!MixBuffer||!EchoBuffer||*/!sdd1_buffer || !C4RAM || !ROM_GLOBAL || !ROM ||
         !IPPU.TileCache [TILE_2BIT] || !IPPU.TileCache [TILE_4BIT] ||
-	!IPPU.TileCache [TILE_8BIT] || !IPPU.TileCached [TILE_2BIT] ||
-	!IPPU.TileCached [TILE_4BIT] ||	!IPPU.TileCached [TILE_8BIT])
+	!IPPU.TileCache [TILE_8BIT] || !IPPU.TileCache8 [TILE_2BIT] ||
+	!IPPU.TileCache8 [TILE_4BIT] || !IPPU.TileCache8 [TILE_8BIT] ||
+	!IPPU.TileCached [TILE_2BIT] || !IPPU.TileCached [TILE_4BIT] ||
+	!IPPU.TileCached [TILE_8BIT])
     {
 #ifdef __psp__
 	msgBoxLines(s9xTYL_msg[ERR_CANNOT_ALLOC_MEM], 30);
@@ -329,9 +340,9 @@ bool8 CMemory::Init ()
     SuperFX.pvRom = (uint8 *) ROM;
 #endif
 
-    ZeroMemory (IPPU.TileCached [TILE_2BIT], MAX_2BIT_TILES);
-    ZeroMemory (IPPU.TileCached [TILE_4BIT], MAX_4BIT_TILES);
-    ZeroMemory (IPPU.TileCached [TILE_8BIT], MAX_8BIT_TILES);
+    ZeroMemory (IPPU.TileCached [TILE_2BIT], MAX_2BIT_TILES * 2);
+    ZeroMemory (IPPU.TileCached [TILE_4BIT], MAX_4BIT_TILES * 2);
+    ZeroMemory (IPPU.TileCached [TILE_8BIT], MAX_8BIT_TILES * 2);
     
     tile_askforreset(-1);
 		

@@ -488,6 +488,111 @@ static bool test_spc7110_postload_masks_offsets_and_guards_null() {
     return buf[0] == 10 && buf[63] == 73;
 }
 
+// --- T17: memmap.cpp CMemory::Init NULL checks & TileCached zero-init size ---
+namespace memmap_sut {
+typedef uint16 u16;
+typedef uint8 u8;
+#define ZeroMemory(dst, sz) std::memset((dst), 0, (sz))
+static constexpr int TILE_2BIT = 0, TILE_4BIT = 1, TILE_8BIT = 2;
+static constexpr size_t MAX_2BIT_TILES = 16, MAX_4BIT_TILES = 16, MAX_8BIT_TILES = 16;
+
+static int g_malloc_calls = 0;
+static int g_fail_on = -1;
+static int g_live_allocs = 0;
+
+static void *tracked_malloc(size_t sz) {
+    g_malloc_calls++;
+    if (g_malloc_calls == g_fail_on) return nullptr;
+    void *p = std::malloc(sz);
+    if (p) {
+        std::memset(p, 0xAA, sz);
+        g_live_allocs++;
+    }
+    return p;
+}
+static void tracked_free(void *p) {
+    if (p) {
+        g_live_allocs--;
+        std::free(p);
+    }
+}
+#define malloc(sz) tracked_malloc(sz)
+#define free(p) tracked_free(p)
+
+struct SIPPU {
+    uint8 *TileCache[3] = {nullptr, nullptr, nullptr};
+    uint8 *TileCache8[3] = {nullptr, nullptr, nullptr};
+    uint8 *TileCached[3] = {nullptr, nullptr, nullptr};
+};
+struct SSuperFX {
+    uint8 *pvRegisters = nullptr;
+    int nRamBanks = 0;
+    uint8 *pvRam = nullptr;
+    int nRomBanks = 0;
+    uint8 *pvRom = nullptr;
+};
+static SIPPU IPPU;
+static SSuperFX SuperFX;
+static uint8 SRAM[0x100] = {};
+static u16 *clut256 = nullptr;
+static u8 *tile_texture[3] = {nullptr, nullptr, nullptr};
+static void S9xMessage(int, int, const char *) {}
+static void tile_askforreset(int) {}
+
+struct CMemory {
+    uint32 MAX_ROM_SIZE = 0;
+    uint8 *ROM_GLOBAL = nullptr;
+    uint8 *ROM = nullptr;
+    uint8 *C4RAM = nullptr;
+    uint8 *sdd1_buffer = nullptr;
+    uint8 *SDD1Data = nullptr;
+    uint8 *SDD1Index = nullptr;
+    void FreeSDD1Data() {
+        if (SDD1Index) { tracked_free(SDD1Index); SDD1Index = nullptr; }
+        if (SDD1Data) { tracked_free(SDD1Data); SDD1Data = nullptr; }
+    }
+    bool8 Init();
+    void Deinit();
+};
+
+#include "memmap_sut.inc"
+
+#undef malloc
+#undef free
+#undef ZeroMemory
+} // namespace memmap_sut
+
+static bool test_memmap_init_null_checks_and_tilecached_zero() {
+    using namespace memmap_sut;
+    CMemory mem;
+
+    // 1. Fail ROM_GLOBAL malloc (#3: C4RAM=1, sdd1_buffer=2, ROM_GLOBAL=3) -> no crash, clean free.
+    g_malloc_calls = 0; g_live_allocs = 0; g_fail_on = 3;
+    if (mem.Init() != FALSE || g_live_allocs != 0 || mem.ROM != nullptr) return false;
+
+    // 2. Fail TileCache8[TILE_4BIT] (#8) -> caught by check (not duplicate TileCached check).
+    g_malloc_calls = 0; g_live_allocs = 0; g_fail_on = 8;
+    if (mem.Init() != FALSE || g_live_allocs != 0) return false;
+
+    // 3. Fail TileCached[TILE_2BIT] (#10) -> TileCached[4BIT/8BIT] stay NULL, returns FALSE.
+    g_malloc_calls = 0; g_live_allocs = 0; g_fail_on = 10;
+    if (mem.Init() != FALSE || g_live_allocs != 0) return false;
+    if (IPPU.TileCached[TILE_4BIT] != nullptr || IPPU.TileCached[TILE_8BIT] != nullptr) return false;
+
+    // 4. Success -> entire TileCached (MAX_*_TILES * 2) is zeroed, not just half.
+    g_malloc_calls = 0; g_live_allocs = 0; g_fail_on = -1;
+    if (mem.Init() != TRUE) return false;
+    size_t total = (MAX_2BIT_TILES + MAX_4BIT_TILES + MAX_8BIT_TILES) * 2;
+    for (size_t i = 0; i < total; i++) {
+        if (IPPU.TileCached[TILE_2BIT][i] != 0) {
+            mem.Deinit();
+            return false;
+        }
+    }
+    mem.Deinit();
+    return g_live_allocs == 0;
+}
+
 int main() {
     RUN_TEST(test_mainloop_syncs_pcw_when_pcbase_valid);
     RUN_TEST(test_mainloop_guards_null_pcbase);
@@ -504,6 +609,7 @@ int main() {
     RUN_TEST(test_spc7110_datarom_negative_size);
     RUN_TEST(test_spc7110_datarom_negative_and_huge_adjust);
     RUN_TEST(test_spc7110_postload_masks_offsets_and_guards_null);
+    RUN_TEST(test_memmap_init_null_checks_and_tilecached_zero);
     std::printf("Total: %d passed, %d failed\n", g_tests_run - g_tests_failed, g_tests_failed);
     return g_tests_failed ? 1 : 0;
 }
