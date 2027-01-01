@@ -214,7 +214,7 @@ Todas as ambiguidades de escopo e trade-offs estão registradas abaixo (o usuár
 | PSP-05 | P1: Segurança de Memória, Threading e Saves na Camada PSP | T7, T8, T27, T29 | Verified |
 | PSP-06 | P2: Estabilidade de Adhoc, PRXs, Blitter, Menu e Gráficos | Design | Pending |
 | PSP-07 | P2: Estabilidade de Adhoc, PRXs, Blitter, Menu e Gráficos | Design | Pending |
-| PSP-08 | P2: Estabilidade de Adhoc, PRXs, Blitter, Menu e Gráficos | T28, T29 | Implementing |
+| PSP-08 | P2: Estabilidade de Adhoc, PRXs, Blitter, Menu e Gráficos | T28, T29, T35 | Verified |
 | PSP-09 | P2: Estabilidade de Adhoc, PRXs, Blitter, Menu e Gráficos | T31, T32, T33, T34 | Verified |
 | AV-01 | P1: Segurança de ZIP, Cheats, OpenSPC++ e Som | T24 | Verified |
 | AV-02 | P1: Segurança de ZIP, Cheats, OpenSPC++ e Som | T25, T26 | Verified |

@@ -71,14 +71,19 @@ void blit_init(void){
 	blit_reinit();
 }
 
+static unsigned int blitter_center_offset(int screen_dim, int dst_dim){
+	if (dst_dim >= screen_dim) return 0;
+	return (unsigned int)((screen_dim - dst_dim) / 2);
+}
+
 void guClear(int dst_w,int dst_h){
 	unsigned int cx,cy;
 	sceGuStart(GU_DIRECT,list);
 	sceGuEnable(GU_SCISSOR_TEST);
 	
 	#ifdef RELEASE
-  cx=(480-dst_w)/2;
-  cy=(272-dst_h)/2;
+  cx=blitter_center_offset(480,dst_w);
+  cy=blitter_center_offset(272,dst_h);
 #else
 	cx=cy=0;
 #endif	    
@@ -89,14 +94,6 @@ void guClear(int dst_w,int dst_h){
   sceGuFinish();
   sceGuSync(0,0);
 }
-
-typedef struct {
-    unsigned int* start;
-    unsigned int* current;
-    int parent_context;
-} GuDisplayList;
-extern GuDisplayList* gu_list; // guInternal.h
-extern int g_cbid;
 
 void guDrawBuffer(u16* video_buffer,int src_w,int src_h,int src_pitch,int dst_w,int dst_h){
   unsigned int j,cx,cy;
@@ -112,8 +109,8 @@ void guDrawBuffer(u16* video_buffer,int src_w,int src_h,int src_pitch,int dst_w,
   sceGuEnable(GU_SCISSOR_TEST);
   
 #ifdef RELEASE
-  cx=(480-dst_w)/2;
-  cy=(272-dst_h)/2;
+  cx=blitter_center_offset(480,dst_w);
+  cy=blitter_center_offset(272,dst_h);
 #else
 	cx=cy=0;
 #endif	    
@@ -154,7 +151,6 @@ void guDrawBuffer(u16* video_buffer,int src_w,int src_h,int src_pitch,int dst_w,
   
       
   sceGuFinish();
-  sceGeListEnQueue(gu_list->start,gu_list->current,g_cbid,NULL);
 //  sceGuSync(0,0);
 //  if (os9x_vsync) sceDisplayWaitVblankStart();		
 //  sceGuSwapBuffers();  

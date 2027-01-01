@@ -1056,9 +1056,11 @@ T41 → T42 → T43 → T44 → T45
 
 **Done when**:
 
-- [ ] `guDrawBuffer` não re-enfileira a display list direta uma segunda vez
-- [ ] `cx` protegido quando `dst_w > 480`
-- [ ] Teste unitário de cálculo de `cx` em `tests/test_psp_ui_regressions.cpp` (1 novo teste passa)
+- [x] `guDrawBuffer` não re-enfileira a display list direta uma segunda vez
+- [x] `cx` protegido quando `dst_w > 480`
+- [x] Teste unitário de cálculo de `cx` em `tests/test_psp_ui_regressions.cpp` (1 novo teste passa)
+
+**Status**: Done (verificado: `tests/run_host_tests.py` 58 passed, 0 failed; `psp/blitter.o` compilado em `pspdev/pspdev:latest` sem erros nem warnings)
 
 **Tests**: unit
 **Gate**: Quick

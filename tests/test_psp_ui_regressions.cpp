@@ -619,6 +619,20 @@ static bool test_jpeg_copy_scanline_grayscale_no_oob() {
     return dst_rgb[0] == static_cast<u16>((16 << 10) | (8 << 5) | 31);
 }
 
+// --- T35: psp/blitter.c center offset guard against unsigned underflow ---
+namespace blitter_sut {
+#include "blitter_sut.inc"
+} // namespace blitter_sut
+
+static bool test_blitter_center_offset_no_underflow() {
+    using namespace blitter_sut;
+    if (blitter_center_offset(480, 500) != 0) return false;
+    if (blitter_center_offset(480, 480) != 0) return false;
+    if (blitter_center_offset(480, 256) != 112) return false;
+    if (blitter_center_offset(272, 300) != 0) return false;
+    return blitter_center_offset(272, 224) == 24;
+}
+
 int main() {
     RUN_TEST(test_loadfname_without_extension_does_not_crash);
     RUN_TEST(test_getstate_closes_only_when_open_succeeds);
@@ -641,6 +655,7 @@ int main() {
     RUN_TEST(test_imageio_bmp_rejects_invalid_dimensions_and_bpp);
     RUN_TEST(test_jpeg_row_index_starts_at_zero_no_shift);
     RUN_TEST(test_jpeg_copy_scanline_grayscale_no_oob);
+    RUN_TEST(test_blitter_center_offset_no_underflow);
     std::printf("Total: %d passed, %d failed\n", g_tests_run - g_tests_failed, g_tests_failed);
     return g_tests_failed ? 1 : 0;
 }

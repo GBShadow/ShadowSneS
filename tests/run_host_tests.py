@@ -215,6 +215,10 @@ def generate_extracted_headers(out_dir: Path) -> None:
     jpeg_copy = extract_c_function(jpeg_src, r"static\s+void\s+jpeg_copy_scanline_rgb555\s*\([^)]*\)\s*\{")
     (out_dir / "img_jpeg_sut.inc").write_text(jpeg_row + "\n\n" + jpeg_copy + "\n", encoding="utf-8")
 
+    blit_src = (ROOT / "psp" / "blitter.c").read_text(encoding="utf-8", errors="replace")
+    blit_cx = extract_c_function(blit_src, r"static\s+unsigned\s+int\s+blitter_center_offset\s*\([^)]*\)\s*\{")
+    (out_dir / "blitter_sut.inc").write_text(blit_cx + "\n", encoding="utf-8")
+
 
 def build_unzip_objects(out_dir: Path) -> list[str]:
     """Compile real unzip.c and minimal zlib objects for host testing."""
