@@ -193,7 +193,7 @@ Todas as ambiguidades de escopo e trade-offs estão registradas abaixo (o usuár
 | --- | --- | --- | --- |
 | BLD-01 | P1: Build Multi-Variante e Compatibilidade PSPSDK/GCC 15.2.0 | T6, T8, T23, T27, T28, T29 | Implementing |
 | BLD-02 | P1: Build Multi-Variante e Compatibilidade PSPSDK/GCC 15.2.0 | Design | Pending |
-| BLD-03 | P1: Build Multi-Variante e Compatibilidade PSPSDK/GCC 15.2.0 | Design | Pending |
+| BLD-03 | P1: Build Multi-Variante e Compatibilidade PSPSDK/GCC 15.2.0 | T7 | Verified |
 | BLD-04 | P1: Build Multi-Variante e Compatibilidade PSPSDK/GCC 15.2.0 | T3, T4, T9 | Implementing |
 | BLD-05 | P1: Build Multi-Variante e Compatibilidade PSPSDK/GCC 15.2.0 | T2, T5, T41 | Implementing |
 | BLD-06 | P1: Build Multi-Variante e Compatibilidade PSPSDK/GCC 15.2.0 | T1 | Verified |
@@ -211,7 +211,7 @@ Todas as ambiguidades de escopo e trade-offs estão registradas abaixo (o usuár
 | PSP-02 | P1: Segurança de Memória, Threading e Saves na Camada PSP | Design | Pending |
 | PSP-03 | P1: Segurança de Memória, Threading e Saves na Camada PSP | Design | Pending |
 | PSP-04 | P1: Segurança de Memória, Threading e Saves na Camada PSP | Design | Pending |
-| PSP-05 | P1: Segurança de Memória, Threading e Saves na Camada PSP | Design | Pending |
+| PSP-05 | P1: Segurança de Memória, Threading e Saves na Camada PSP | T7, T8, T27, T29 | Implementing |
 | PSP-06 | P2: Estabilidade de Adhoc, PRXs, Blitter, Menu e Gráficos | Design | Pending |
 | PSP-07 | P2: Estabilidade de Adhoc, PRXs, Blitter, Menu e Gráficos | Design | Pending |
 | PSP-08 | P2: Estabilidade de Adhoc, PRXs, Blitter, Menu e Gráficos | Design | Pending |

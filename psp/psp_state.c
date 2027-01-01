@@ -9,11 +9,12 @@ int os9x_getstate(char *ext,char *str_time) {
 
 	save_filename=S9xGetSaveFilename (ext);
 	if (sceIoGetstat(save_filename,&stat)>=0) {
-			tfile=&(stat.st_mtime);	
+			tfile=&(stat.sce_st_mtime);	
 			sprintf(str_time,"%4d/%02d/%02d %02d:%02d:%02d",tfile->year,tfile->month,tfile->day,
 			tfile->hour,tfile->minute,tfile->second);
-			S9xOpenSnapshotFile(save_filename,1,&file);
-			S9xCloseSnapshotFile(file);								
+			if (S9xOpenSnapshotFile(save_filename,1,&file)) {
+				S9xCloseSnapshotFile(file);
+			}
 			return 1;
 	}
 	return 0;
@@ -83,7 +84,7 @@ int os9x_loadfname(const char *fname) {
 	FILE *savefile;
 	char *ext;
 	ext=strrchr(fname,'.');
-	if (strlen(ext)==4) {
+	if (ext && strlen(ext)==4) {
 		if (!strcasecmp(ext,".srm")) {
 			msgBoxLines(s9xTYL_msg[FOUND_SRAM], 60);
 			Memory.LoadSRAM( (char*)fname );

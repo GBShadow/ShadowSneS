@@ -268,10 +268,12 @@ T41 → T42 → T43 → T44 → T45
 
 **Done when**:
 
-- [ ] `psp/psp_state.c:12` usa `stat.sce_st_mtime`
-- [ ] `os9x_getstate` não chama `S9xCloseSnapshotFile` com `file` não inicializado
-- [ ] `os9x_loadfname` trata `fname` sem extensão `.` sem crash
-- [ ] Teste unitário adicionado em `tests/test_psp_ui_regressions.cpp` validando extensão ausente (1 teste passa) e `Quick` gate passa
+- [x] `psp/psp_state.c:12` usa `stat.sce_st_mtime`
+- [x] `os9x_getstate` não chama `S9xCloseSnapshotFile` com `file` não inicializado
+- [x] `os9x_loadfname` trata `fname` sem extensão `.` sem crash
+- [x] Teste unitário adicionado em `tests/test_psp_ui_regressions.cpp` validando extensão ausente (1 teste passa) e `Quick` gate passa
+
+**Status**: Done (verificado: `tests/run_host_tests.py` 2 passed, 0 failed; `psp-g++ -fsyntax-only` com `<pspiofilemgr.h>` -> `PSP_STATE_OK`)
 
 **Tests**: unit
 **Gate**: Quick
