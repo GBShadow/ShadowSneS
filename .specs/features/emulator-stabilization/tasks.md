@@ -720,9 +720,11 @@ T41 → T42 → T43 → T44 → T45
 
 **Done when**:
 
-- [ ] `os9xZ_openspc.o` compila sem erro em `pspdev/pspdev:latest`
-- [ ] `cppcheck` reporta `0` `nullPointerOutOfMemory` em `os9xZ_openspc.cpp`
-- [ ] Testes unitários em `tests/test_io_audio_regressions.cpp` cobrem ID666 binário (`buf[0x23] == 27`) e parsing de `fadetime` (2 novos testes passam)
+- [x] `os9xZ_openspc.o` compila sem erro em `pspdev/pspdev:latest`
+- [x] `cppcheck` reporta `0` `nullPointerOutOfMemory` em `os9xZ_openspc.cpp`
+- [x] Testes unitários em `tests/test_io_audio_regressions.cpp` cobrem ID666 binário (`buf[0x23] == 27`) e parsing de `fadetime` (2 novos testes passam)
+
+**Status**: Done (verificado: `tests/run_host_tests.py` 33 passed, 0 failed; `cppcheck` 0 `nullPointerOutOfMemory` em `os9xZ_openspc.cpp`; `psp/openspc++/os9xZ_openspc.o` compilado em `pspdev/pspdev:latest` sem erros)
 
 **Tests**: unit
 **Gate**: Static

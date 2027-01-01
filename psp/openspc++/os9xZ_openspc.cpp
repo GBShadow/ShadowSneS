@@ -32,7 +32,7 @@ SPC_ID666 *OSPC_id=NULL;
 int OSPC_sound_fd;
 int OSPC_thread=-1;
 volatile int OSPC_exit,OSPC_volume;
-struct timeval OSPC_cur_time,OSPC_start_time;
+SceKernelTimeval OSPC_cur_time,OSPC_start_time;
 
 extern "C" {
 int OSPC_Init()
@@ -44,7 +44,10 @@ int OSPC_Init()
 void OSPC_Close(void)
 {	
 	delete ospc;
-	if (spc_data2free) free(spc_data);	
+	ospc=NULL;
+	if (spc_data2free && spc_data) free(spc_data);
+	spc_data=NULL;
+	spc_data2free=0;
 }
 
 SPC_ID666 *OSPC_GetID666(char *buf)
@@ -52,6 +55,9 @@ SPC_ID666 *OSPC_GetID666(char *buf)
   SPC_ID666 *id;
   char tmps[16];
   int i;
+
+  if (buf == NULL)
+    return NULL;
 
   id = (SPC_ID666 *)malloc(sizeof(*id));
   if (id == NULL)
@@ -97,7 +103,7 @@ SPC_ID666 *OSPC_GetID666(char *buf)
   tmps[3]=0;
   id->playtime=0;
   i=0;
-  while (tmps[i])
+  while (tmps[i] >= '0' && tmps[i] <= '9')
   {
 	id->playtime*=10;
   	id->playtime+=tmps[i]-'0';
@@ -109,7 +115,8 @@ SPC_ID666 *OSPC_GetID666(char *buf)
   tmps[3]=buf[0xAF];
   tmps[4]=0;
   id->fadetime=0;
-  while (tmps[i])
+  i=0;
+  while (tmps[i] >= '0' && tmps[i] <= '9')
   {
 	id->fadetime*=10;
   	id->fadetime+=tmps[i]-'0';
@@ -124,17 +131,40 @@ SPC_ID666 *OSPC_GetID666(char *buf)
 int OSPC_Load(const char *fname)
 {
   FILE  *f;
-  unsigned long filesize;
+  long filesize;
   f=fopen(fname,"rb");
   if (f) {
   	fseek(f,0,SEEK_END);
   	filesize=ftell(f);
+  	if (filesize<=0) {
+  		fclose(f);
+  		spc_data=NULL;
+  		spc_data2free=0;
+  		return -1;
+  	}
   	fseek(f,0,SEEK_SET);
-  	spc_data=(char*)malloc(filesize);
+  	spc_data=(char*)malloc((size_t)filesize);
+  	if (!spc_data) {
+  		fclose(f);
+  		spc_data2free=0;
+  		return -1;
+  	}
   	spc_data2free=1;
-		fread(spc_data,1,filesize,f);
-		fclose(f);
-		return ospc->init(spc_data,filesize);
+  	if (fread(spc_data,1,(size_t)filesize,f)!=(size_t)filesize) {
+  		fclose(f);
+  		free(spc_data);
+  		spc_data=NULL;
+  		spc_data2free=0;
+  		return -1;
+  	}
+  	fclose(f);
+  	if (!ospc) {
+  		free(spc_data);
+  		spc_data=NULL;
+  		spc_data2free=0;
+  		return -1;
+  	}
+  	return ospc->init(spc_data,(int)filesize);
   } else  {
   	spc_data=NULL;
   	spc_data2free=0;
@@ -226,6 +256,7 @@ void OSPC_Play(char *fname,int release,int vol) {
 
     if ((i=OSPC_Load(fname)))
     {
+    	OSPC_Close();
     	sprintf(str,"Error at SPC loading, code : %d",i);
     	msgBoxLines(str,60);
     	//gp32_pause();
@@ -278,23 +309,23 @@ void OSPC_Play(char *fname,int release,int vol) {
   		pgDrawFrame(12,12,20+230+5+3,75+3,12|(12<<5)|(12<<10));
   		pgFillBoxHalfer(15,15,20+230+5,75);
   		//
-  		if (strlen(OSPC_id->gametitle)) sprintf(str,"Game : %s",OSPC_id->gametitle);
+  		if (OSPC_id && strlen(OSPC_id->gametitle)) sprintf(str,"Game : %s",OSPC_id->gametitle);
   		else sprintf(str,"Game : unknown");
   		mh_print(20,20,(char*)str,30|(30<<5)|(30<<10));
   		
-  		if (strlen(OSPC_id->songname)) sprintf(str,"Song : %s",OSPC_id->songname);
+  		if (OSPC_id && strlen(OSPC_id->songname)) sprintf(str,"Song : %s",OSPC_id->songname);
   		else sprintf(str,"Song : unknown");  			
   		mh_print(20,30,(char*)str,30|(30<<5)|(30<<10));
   		
-  		if (strlen(OSPC_id->dumper)) sprintf(str,"Dumper : %s",OSPC_id->dumper);
+  		if (OSPC_id && strlen(OSPC_id->dumper)) sprintf(str,"Dumper : %s",OSPC_id->dumper);
   		else sprintf(str,"Dumper : unknown");
   		mh_print(20,40,(char*)str,30|(30<<5)|(30<<10));
   		
-  		if (strlen(OSPC_id->comments)) sprintf(str,"Comments : %s",OSPC_id->comments);
+  		if (OSPC_id && strlen(OSPC_id->comments)) sprintf(str,"Comments : %s",OSPC_id->comments);
   		else sprintf(str,"Comments : unknown");
   		mh_print(20,50,(char*)str,30|(30<<5)|(30<<10));
   		
-  		if (strlen(OSPC_id->author)) sprintf(str,"Author : %s",OSPC_id->author);
+  		if (OSPC_id && strlen(OSPC_id->author)) sprintf(str,"Author : %s",OSPC_id->author);
   		else sprintf(str,"Author : unknown");
   		mh_print(20,60,(char*)str,30|(30<<5)|(30<<10));
 			//time infos
@@ -306,7 +337,10 @@ void OSPC_Play(char *fname,int release,int vol) {
 			pgFillBoxHalfer(15,95,20+65+5,115);
 			sceKernelLibcGettimeofday( &OSPC_cur_time, 0 );
 			i=(OSPC_cur_time.tv_sec-OSPC_start_time.tv_sec)+(OSPC_cur_time.tv_usec-OSPC_start_time.tv_usec)/1000000;
-  		sprintf(str,"%2d%c%.2d / %2d:%.2d",i/60,((i&1)?':':' '),i%60,OSPC_id->playtime/60,OSPC_id->playtime%60);
+  		{
+  			int playtime = OSPC_id ? OSPC_id->playtime : 0;
+  			sprintf(str,"%2d%c%.2d / %2d:%.2d",i/60,((i&1)?':':' '),i%60,playtime/60,playtime%60);
+  		}
   		mh_print(20,100,(char*)str,(20)|(31<<5)|(18<<10));
 
   		if (get_pad()) break;
@@ -324,7 +358,7 @@ void OSPC_Play(char *fname,int release,int vol) {
   sceAudioChRelease( OSPC_sound_fd );
   OSPC_Stop();
   OSPC_Close();
-  if (OSPC_id) free(OSPC_id);
+  if (OSPC_id) { free(OSPC_id); OSPC_id=NULL; }
 }
 
 
@@ -337,6 +371,7 @@ void OSPC_PlayBuffer(char *buff,int len,int release,int vol)
 
     if ((i=OSPC_LoadBuffer(buff,len)))
     {
+    	OSPC_Close();
     	sprintf(str,"Error at SPC loading, code : %d",i);
     	msgBoxLines(str,60);
     	//gp32_pause();
@@ -373,7 +408,7 @@ void OSPC_PlayBuffer(char *buff,int len,int release,int vol)
   sceAudioChRelease( OSPC_sound_fd );
   OSPC_Stop();            
   OSPC_Close();    
-  if (OSPC_id) free(OSPC_id);
+  if (OSPC_id) { free(OSPC_id); OSPC_id=NULL; }
 }
 
 void OSPC_StopPlay(){
@@ -385,7 +420,7 @@ void OSPC_StopPlay(){
 	sceAudioChRelease( OSPC_sound_fd );
   OSPC_Stop();            
   OSPC_Close(); 
-  if (OSPC_id) free(OSPC_id);
+  if (OSPC_id) { free(OSPC_id); OSPC_id=NULL; }
 }
 
 }

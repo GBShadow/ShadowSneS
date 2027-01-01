@@ -145,6 +145,10 @@ def generate_extracted_headers(out_dir: Path) -> None:
     fa_idx = spc_src.index("case 0xFA:", f4_idx)
     (out_dir / "openspc_spc_ports_sut.inc").write_text(spc_src[f4_idx:fa_idx] + "\n", encoding="utf-8")
 
+    ospc_src = (ROOT / "psp" / "openspc++" / "os9xZ_openspc.cpp").read_text(encoding="utf-8", errors="replace")
+    get_id666_fn = extract_c_function(ospc_src, r"SPC_ID666\s*\*OSPC_GetID666\s*\([^)]*\)\s*\{")
+    (out_dir / "openspc_id666_sut.inc").write_text(get_id666_fn + "\n", encoding="utf-8")
+
 
 def main() -> int:
     ran = 0

@@ -438,6 +438,43 @@ static bool test_openspc_spc_f6_does_not_fall_through_to_f7() {
     return PORTW[2] == 0x55 && PORTW[3] == 0x77;
 }
 
+// --- T23: psp/openspc++/os9xZ_openspc.cpp binary ID666 & fadetime parsing ---
+namespace openspc_id666_sut {
+enum { SPC_EMULATOR_UNKNOWN = 0, SPC_EMULATOR_ZSNES = 1, SPC_EMULATOR_SNES9X = 2 };
+struct SPC_ID666 {
+    char songname[33];
+    char gametitle[33];
+    char dumper[17];
+    char comments[33];
+    int emulator;
+    char author[33];
+    int playtime;
+    int fadetime;
+};
+#include "openspc_id666_sut.inc"
+} // namespace openspc_id666_sut
+
+static bool test_openspc_binary_id666_returns_null() {
+    using namespace openspc_id666_sut;
+    char buf[0x100] = {};
+    buf[0x23] = 27; // binary ID666 marker (no text ID666 tag)
+    if (OSPC_GetID666(buf) != nullptr) return false;
+    return OSPC_GetID666(nullptr) == nullptr;
+}
+
+static bool test_openspc_id666_parses_playtime_and_fadetime() {
+    using namespace openspc_id666_sut;
+    char buf[0x100] = {};
+    buf[0x23] = 26; // text ID666 tag
+    buf[0xA9] = '1'; buf[0xAA] = '2'; buf[0xAB] = '3';
+    buf[0xAC] = '4'; buf[0xAD] = '5'; buf[0xAE] = '6'; buf[0xAF] = '7';
+    SPC_ID666 *id = OSPC_GetID666(buf);
+    if (!id) return false;
+    bool ok = (id->playtime == 123 && id->fadetime == 4567);
+    std::free(id);
+    return ok;
+}
+
 int main() {
     RUN_TEST(test_apu_init_reset_deinit_lifecycle);
     RUN_TEST(test_apu_execute2_terminates_when_cycles_stalled);
@@ -448,6 +485,8 @@ int main() {
     RUN_TEST(test_openspc_dsp_echo_wraps_at_fffe);
     RUN_TEST(test_openspc_dsp_mem_ptr_wraps_at_ffff);
     RUN_TEST(test_openspc_spc_f6_does_not_fall_through_to_f7);
+    RUN_TEST(test_openspc_binary_id666_returns_null);
+    RUN_TEST(test_openspc_id666_parses_playtime_and_fadetime);
     std::printf("Total: %d passed, %d failed\n", g_tests_run - g_tests_failed, g_tests_failed);
     return g_tests_failed ? 1 : 0;
 }
