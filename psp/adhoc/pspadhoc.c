@@ -18,6 +18,7 @@
 #include <pspnet_adhoc.h>
 #include <pspnet_adhocctl.h>
 #include <pspnet_adhocmatching.h>
+#include <stdint.h>
 #include <stdio.h>
 
 #include "loadutil.h" // Must be linked with KMEM memory access
@@ -29,11 +30,41 @@
 
 extern int os9x_btn_positive_code;
 extern int os9x_btn_negative_code;
-const char *os9x_btn_positive_str;
-const char *os9x_btn_negative_str;
+extern const char *os9x_btn_positive_str;
+extern const char *os9x_btn_negative_str;
 
 ////////////////////////////////////////////////////////////////////
 // system entries
+
+static SceUID g_pspListSema = -1;
+
+void adhocListLock(void)
+{
+	if (g_pspListSema >= 0)
+		sceKernelWaitSema(g_pspListSema, 1, NULL);
+}
+
+void adhocListUnlock(void)
+{
+	if (g_pspListSema >= 0)
+		sceKernelSignalSema(g_pspListSema, 1);
+}
+
+static void adhoc_copy_match_optdata(char *dst, size_t dst_size, const void *src, int optlen)
+{
+	if (!dst || dst_size == 0)
+		return;
+	if (!src || optlen <= 0)
+	{
+		dst[0] = '\0';
+		return;
+	}
+	size_t n = (size_t)optlen;
+	if (n >= dst_size)
+		n = dst_size - 1;
+	memcpy(dst, src, n);
+	dst[n] = '\0';
+}
 
 unsigned char g_mac[6];
 int g_matchingid=0;
@@ -72,6 +103,8 @@ void matchingCallback(int matchingid, int event, unsigned char *mac, int optlen,
 {
 	// This is called when there is an event, dont seem to be able to call
 	// procs from here otherwise it causes a crash
+	if (!mac)
+		return;
 
 	if(event==PSP_ADHOC_MATCHING_EVENT_HELLO)
 	{
@@ -83,17 +116,24 @@ void matchingCallback(int matchingid, int event, unsigned char *mac, int optlen,
 	}
 	else
 	{
+		adhocListLock();
 		g_matchingid = matchingid;
 		g_matchEvent = event;
-		g_matchOptLen = optlen;
+		if (optlen <= 0 || !optdata)
+			g_matchOptLen = 0;
+		else if ((size_t)optlen >= sizeof(g_matchOptData))
+			g_matchOptLen = (int)sizeof(g_matchOptData) - 1;
+		else
+			g_matchOptLen = optlen;
 
-		// Copy across the optional data
-		strncpy(g_matchOptData, optdata, optlen);
+		// Copy across the optional data with bounds checking and NUL termination
+		adhoc_copy_match_optdata(g_matchOptData, sizeof(g_matchOptData), optdata, optlen);
 
 		// And the MAC address
 		memcpy(g_mac, mac, sizeof(char) * 6);
 
 		matchChanged = 1;
+		adhocListUnlock();
 	}
 }
 
@@ -114,6 +154,9 @@ int adhocInit(char *MatchingData)
 {
 	unsigned char mac[6];
 	struct productStruct product;
+
+	if (g_pspListSema < 0)
+		g_pspListSema = sceKernelCreateSema("adhoc_list_sema", 0, 1, 1, NULL);
 
 	ClearPspList();
 
@@ -486,8 +529,10 @@ int adhocSelect(void)
 				{
 					if(g_matchEvent ==  PSP_ADHOC_MATCHING_EVENT_JOIN)
 					{
+						adhocListLock();
 						memcpy(mac, g_mac, 6);
-						strcpy(name, g_matchOptData);
+						adhoc_copy_match_optdata(name, sizeof(name), g_matchOptData, g_matchOptLen);
+						adhocListUnlock();
 						currentState = PSP_SELECTED;
 					}
 				}
@@ -648,11 +693,14 @@ int adhocRecv(void *buffer, unsigned int *length)
 
 	if (pspStat.rcvdData > 0)
 	{
+		if (!buffer || !length)
+			return -1;
+
 		err = sceNetAdhocPdpRecv(pdpId,
 					mac,
 					NULL,
 					buffer,
-					(void *)&length,
+					length,
 					0,	// 0 in lumines
 					1);	// 1 in lumines
 		if(err<0)
@@ -696,8 +744,13 @@ int adhocSendRecvAck(void *buffer, int length)
 	int err=0;
 	int recvTemp=0;
 	unsigned int recvLen=1;
+	uint8_t *ptr = (uint8_t *)buffer;
 	int tempLen = length;
 	int sentCount = 0;
+
+	if (!ptr || length <= 0)
+		return 0;
+
 	do
 	{
 		if(tempLen > 0x400)
@@ -705,12 +758,13 @@ int adhocSendRecvAck(void *buffer, int length)
 			tempLen = 0x400;
 		}
 
-		err = adhocSend(buffer, tempLen);
+		err = adhocSend(ptr, tempLen);
 
 		if(err < 0)
 			return err;
 
 		// wait for an ack
+		recvLen = 1;
 		err = adhocRecvBlocked(&recvTemp, &recvLen,-1);
 		if(err < 0)
 		{
@@ -719,8 +773,8 @@ int adhocSendRecvAck(void *buffer, int length)
 			return err;
 		}
 
-		buffer += 0x400;
-		sentCount += 0x400;
+		ptr += tempLen;
+		sentCount += tempLen;
 		tempLen = length - sentCount;
 	} while(sentCount < length);
 
@@ -732,26 +786,39 @@ int adhocRecvSendAck(void *buffer, unsigned int *length)
 {
 	int temp=1;
 	int err=0;
-	int tempLen = *length;
-	int rcvdCount = 0;
+	if (!buffer || !length || *length == 0)
+		return 0;
+
+	uint8_t *ptr = (uint8_t *)buffer;
+	unsigned int totalLen = *length;
+	unsigned int rcvdCount = 0;
 
 	do
 	{
-		if(tempLen > 0x400)
+		unsigned int chunkLen = totalLen - rcvdCount;
+		if(chunkLen > 0x400)
 		{
-			tempLen = 0x400;
+			chunkLen = 0x400;
 		}
 
-		err = adhocRecvBlocked(buffer, length,-1);
-		if(err < 0)
+		unsigned int reqLen = chunkLen;
+		err = adhocRecvBlocked(ptr, &reqLen,-1);
+		if(err <= 0)
 			return err;
 
 		err = adhocSend(&temp, 1);
+		if(err < 0)
+			return err;
 
-		rcvdCount += 0x400;
-		buffer += 0x400;
-		tempLen = *length - rcvdCount;
-	} while(rcvdCount < *length);
+		if (reqLen == 0)
+			return -1;
+
+		unsigned int got = (reqLen <= chunkLen) ? reqLen : chunkLen;
+		rcvdCount += got;
+		ptr += got;
+	} while(rcvdCount < totalLen);
+
+	*length = rcvdCount;
 
 	// wait for an ack
 
@@ -858,6 +925,12 @@ int adhocTerm()
 			printf("sceNetTerm returned %x\n", err);
 		}
 		g_NetInit = false;
+	}
+
+	if (g_pspListSema >= 0)
+	{
+		sceKernelDeleteSema(g_pspListSema);
+		g_pspListSema = -1;
 	}
 
     return 0; // assume it worked

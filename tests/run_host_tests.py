@@ -248,6 +248,12 @@ def generate_extracted_headers(out_dir: Path) -> None:
         "\n\n".join([org_vwrap, org_voff, org_lclamp]) + "\n", encoding="utf-8"
     )
 
+    adhoc_src = (ROOT / "psp" / "adhoc" / "pspadhoc.c").read_text(encoding="utf-8", errors="replace")
+    adhoc_copy_fn = extract_c_function(
+        adhoc_src, r"static\s+void\s+adhoc_copy_match_optdata\s*\([^)]*\)\s*\{"
+    )
+    (out_dir / "pspadhoc_sut.inc").write_text(adhoc_copy_fn + "\n", encoding="utf-8")
+
 
 def build_unzip_objects(out_dir: Path) -> list[str]:
     """Compile real unzip.c and minimal zlib objects for host testing."""

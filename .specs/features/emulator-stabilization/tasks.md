@@ -1227,9 +1227,11 @@ T41 → T42 → T43 → T44 → T45
 **Done when**:
 
 - [ ] `make adhoc` e `make mehomeadhoc` linkam sem símbolos duplicados
-- [ ] `cppcheck` reporta `0` `arithOperationsOnVoidPointer` em `pspadhoc.c`
-- [ ] `adhocRecv` e `adhocRecvSendAck` respeitam `length` e `tempLen`; `g_matchOptData` sempre NUL-terminado
-- [ ] Teste unitário de bounds/NUL em buffer de pacote Adhoc em `tests/test_psp_ui_regressions.cpp` (1 novo teste passa)
+- [x] `cppcheck` reporta `0` `arithOperationsOnVoidPointer` em `pspadhoc.c`
+- [x] `adhocRecv` e `adhocRecvSendAck` respeitam `length` e `tempLen`; `g_matchOptData` sempre NUL-terminado
+- [x] Teste unitário de bounds/NUL em buffer de pacote Adhoc em `tests/test_psp_ui_regressions.cpp` (1 novo teste passa)
+
+**Status**: Done (verificado: `tests/run_host_tests.py` 67 passed, 0 failed; `cppcheck` 0 avisos em `pspadhoc.c`; `psp/adhoc/pspadhoc.o` compilado em `pspdev/pspdev:latest`; link completo de `adhoc`/`mehomeadhoc` revalidado em T45)
 
 **Tests**: unit
 **Gate**: Static

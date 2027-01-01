@@ -759,6 +759,29 @@ static bool test_gfx_org_vram_wrap_and_line_clamp() {
     return org_clamp_line_index(240) == 239 && org_clamp_line_index(-2) == 0;
 }
 
+// --- T41: psp/adhoc/pspadhoc.c optdata bounds and NUL termination ---
+namespace pspadhoc_sut {
+#include "pspadhoc_sut.inc"
+} // namespace pspadhoc_sut
+
+static bool test_adhoc_copy_match_optdata_bounds_and_nul() {
+    using namespace pspadhoc_sut;
+    char dst[8];
+    std::memset(dst, 'X', sizeof(dst));
+    const char *long_src = "ABCDEFGHIJKLMN";
+    adhoc_copy_match_optdata(dst, sizeof(dst), long_src, 20);
+    if (std::strcmp(dst, "ABCDEFG") != 0 || dst[7] != '\0') return false;
+
+    adhoc_copy_match_optdata(dst, sizeof(dst), "HI", 2);
+    if (std::strcmp(dst, "HI") != 0) return false;
+
+    adhoc_copy_match_optdata(dst, sizeof(dst), long_src, -3);
+    if (dst[0] != '\0') return false;
+
+    adhoc_copy_match_optdata(dst, sizeof(dst), nullptr, 5);
+    return dst[0] == '\0';
+}
+
 int main() {
     RUN_TEST(test_loadfname_without_extension_does_not_crash);
     RUN_TEST(test_getstate_closes_only_when_open_succeeds);
@@ -790,6 +813,7 @@ int main() {
     RUN_TEST(test_tile_psp_stores_blank_tile_value_2);
     RUN_TEST(test_tile_psp_null_cache_ptr_safe);
     RUN_TEST(test_gfx_org_vram_wrap_and_line_clamp);
+    RUN_TEST(test_adhoc_copy_match_optdata_bounds_and_nul);
     std::printf("Total: %d passed, %d failed\n", g_tests_run - g_tests_failed, g_tests_failed);
     return g_tests_failed ? 1 : 0;
 }
