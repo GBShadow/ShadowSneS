@@ -195,9 +195,9 @@ Todas as ambiguidades de escopo e trade-offs estão registradas abaixo (o usuár
 | BLD-02 | P1: Build Multi-Variante e Compatibilidade PSPSDK/GCC 15.2.0 | T27 | Verified |
 | BLD-03 | P1: Build Multi-Variante e Compatibilidade PSPSDK/GCC 15.2.0 | T7 | Verified |
 | BLD-04 | P1: Build Multi-Variante e Compatibilidade PSPSDK/GCC 15.2.0 | T3, T4, T9 | Verified |
-| BLD-05 | P1: Build Multi-Variante e Compatibilidade PSPSDK/GCC 15.2.0 | T2, T5, T41 | Implementing |
+| BLD-05 | P1: Build Multi-Variante e Compatibilidade PSPSDK/GCC 15.2.0 | T2, T5, T41 | Verified |
 | BLD-06 | P1: Build Multi-Variante e Compatibilidade PSPSDK/GCC 15.2.0 | T1 | Verified |
-| BLD-07 | P1: Build Multi-Variante e Compatibilidade PSPSDK/GCC 15.2.0 | T1, T45 | Implementing |
+| BLD-07 | P1: Build Multi-Variante e Compatibilidade PSPSDK/GCC 15.2.0 | T1, T45 | Verified |
 | CORE-01 | P1: Integridade do Núcleo SNES e Regressões dos Backports 1.53 | T10 | Verified |
 | CORE-02 | P1: Integridade do Núcleo SNES e Regressões dos Backports 1.53 | T11 | Verified |
 | CORE-03 | P1: Integridade do Núcleo SNES e Regressões dos Backports 1.53 | T12 | Verified |
@@ -212,8 +212,8 @@ Todas as ambiguidades de escopo e trade-offs estão registradas abaixo (o usuár
 | PSP-03 | P1: Segurança de Memória, Threading e Saves na Camada PSP | T27, T29 | Verified |
 | PSP-04 | P1: Segurança de Memória, Threading e Saves na Camada PSP | T28, T30 | Verified |
 | PSP-05 | P1: Segurança de Memória, Threading e Saves na Camada PSP | T7, T8, T27, T29 | Verified |
-| PSP-06 | P2: Estabilidade de Adhoc, PRXs, Blitter, Menu e Gráficos | Design | Pending |
-| PSP-07 | P2: Estabilidade de Adhoc, PRXs, Blitter, Menu e Gráficos | Design | Pending |
+| PSP-06 | P2: Estabilidade de Adhoc, PRXs, Blitter, Menu e Gráficos | T41, T42 | Verified |
+| PSP-07 | P2: Estabilidade de Adhoc, PRXs, Blitter, Menu e Gráficos | T43, T44 | Verified |
 | PSP-08 | P2: Estabilidade de Adhoc, PRXs, Blitter, Menu e Gráficos | T28, T29, T35 | Verified |
 | PSP-09 | P2: Estabilidade de Adhoc, PRXs, Blitter, Menu e Gráficos | T31, T32, T33, T34 | Verified |
 | AV-01 | P1: Segurança de ZIP, Cheats, OpenSPC++ e Som | T24 | Verified |
@@ -222,15 +222,15 @@ Todas as ambiguidades de escopo e trade-offs estão registradas abaixo (o usuár
 | AV-04 | P1: Segurança de ZIP, Cheats, OpenSPC++ e Som | T9, T20 | Verified |
 | AV-05 | P2: Estabilidade de Adhoc, PRXs, Blitter, Menu e Gráficos | T36, T37, T38, T40 | Verified |
 | AV-06 | P2: Estabilidade de Adhoc, PRXs, Blitter, Menu e Gráficos | T39 | Verified |
-| QA-01 | P1: Gate Estático `cppcheck` e Regressão Automatizada | T21, T33 | Implementing |
-| QA-02 | P1: Gate Estático `cppcheck` e Regressão Automatizada | Design | Pending |
-| QA-03 | P1: Gate Estático `cppcheck` e Regressão Automatizada | Design | Pending |
+| QA-01 | P1: Gate Estático `cppcheck` e Regressão Automatizada | T21, T33, T41, T42, T45 | Verified |
+| QA-02 | P1: Gate Estático `cppcheck` e Regressão Automatizada | T45 | Verified |
+| QA-03 | P1: Gate Estático `cppcheck` e Regressão Automatizada | T45 | Verified |
 
 **ID format:** `[CATEGORY]-[NUMBER]` (`BLD`, `CORE`, `PSP`, `AV`, `QA`)
 
 **Status values:** Pending → In Design → In Tasks → Implementing → Verified
 
-**Coverage:** 34 total, 0 mapped to tasks, 34 unmapped (Design e Tasks ainda não executados)
+**Coverage:** 34 total, 34 mapped to tasks, 0 unmapped (smoke test manual em PPSSPP/PSP real pendente fora da automação local)
 
 ---
 

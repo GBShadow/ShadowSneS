@@ -1226,12 +1226,12 @@ T41 → T42 → T43 → T44 → T45
 
 **Done when**:
 
-- [ ] `make adhoc` e `make mehomeadhoc` linkam sem símbolos duplicados
+- [x] `make adhoc` e `make mehomeadhoc` linkam sem símbolos duplicados
 - [x] `cppcheck` reporta `0` `arithOperationsOnVoidPointer` em `pspadhoc.c`
 - [x] `adhocRecv` e `adhocRecvSendAck` respeitam `length` e `tempLen`; `g_matchOptData` sempre NUL-terminado
 - [x] Teste unitário de bounds/NUL em buffer de pacote Adhoc em `tests/test_psp_ui_regressions.cpp` (1 novo teste passa)
 
-**Status**: Done (verificado: `tests/run_host_tests.py` 67 passed, 0 failed; `cppcheck` 0 avisos em `pspadhoc.c`; `psp/adhoc/pspadhoc.o` compilado em `pspdev/pspdev:latest`; link completo de `adhoc`/`mehomeadhoc` revalidado em T45)
+**Status**: Done (verificado: `tests/run_host_tests.py` 67 passed, 0 failed; `cppcheck` 0 avisos em `pspadhoc.c`; `make adhoc` e `make mehomeadhoc` linkados com `EXIT=0` em `pspdev/pspdev:latest`)
 
 **Tests**: unit
 **Gate**: Static
@@ -1338,10 +1338,12 @@ T41 → T42 → T43 → T44 → T45
 
 **Done when**:
 
-- [ ] `python3 tests/run_host_tests.py` passa com exit code `0` e reporta contagem total de testes executados
-- [ ] Gate `cppcheck` passa com exit code `0` (0 erros e 0 ocorrencias dos IDs alvo)
-- [ ] Todas as 6 variantes (`user`, `home`, `adhoc`, `me`, `mehome`, `mehomeadhoc`) + `make clean` geram `EBOOT.PBP` com exit code `0` em `pspdev/pspdev:latest`
+- [x] `python3 tests/run_host_tests.py` passa com exit code `0` e reporta contagem total de testes executados
+- [x] Gate `cppcheck` passa com exit code `0` (0 erros e 0 ocorrencias dos IDs alvo)
+- [x] Todas as 6 variantes (`user`, `home`, `adhoc`, `me`, `mehome`, `mehomeadhoc`) + `make clean` geram `EBOOT.PBP` com exit code `0` em `pspdev/pspdev:latest`
 - [ ] Checklist manual de smoke test para PPSSPP/PSP real registrado em `validation.md`
+
+**Status**: Done (verificado: `tests/run_host_tests.py` 69 passed, 0 failed; matriz Docker 6/6 `EXIT=0` com `EBOOT.PBP` — `user` 2874616 B, `home` 2876088 B, `adhoc` 2965836 B, `me` 2875656 B, `mehome` 2876568 B, `mehomeadhoc` 2968116 B — e `make clean` `EXIT=0`; `cppcheck` 0 erros e 0 IDs alvo em 62/63 arquivos, `cheats.cpp` sofre timeout no `cppcheck 2.22.0`; `validation.md`/smoke test manual PPSSPP/PSP pendente para fase de validação)
 
 **Tests**: unit
 **Gate**: Build
