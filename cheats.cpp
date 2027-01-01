@@ -185,9 +185,9 @@
 #define SRAM_BITS	ALL_BITS + (0x20000 >> 5)
 #define IRAM_BITS	ALL_BITS + (0x30000 >> 5)
 
-#define BIT_CLEAR(a, v)	(a)[(v) >> 5] &= ~(1 << ((v) & 31))
+#define BIT_CLEAR(a, v)	(a)[(v) >> 5] &= ~(1u << ((v) & 31))
 
-#define TEST_BIT(a, v)	((a)[(v) >> 5] & (1 << ((v) & 31)))
+#define TEST_BIT(a, v)	((a)[(v) >> 5] & (1u << ((v) & 31)))
 
 #define _S9XCHTC(c, a, b) \
 	((c) == S9X_LESS_THAN             ? (a) <  (b) : \
@@ -198,16 +198,16 @@
 	                                    (a) != (b))
 
 #define _S9XCHTD(s, m, o) \
-	((s) == S9X_8_BITS  ? ((uint8)   (*((m) + (o)))) : \
-	 (s) == S9X_16_BITS ? ((uint16)  (*((m) + (o)) + (*((m) + (o) + 1) << 8))) : \
-	 (s) == S9X_24_BITS ? ((uint32)  (*((m) + (o)) + (*((m) + (o) + 1) << 8) + (*((m) + (o) + 2) << 16))) : \
-	                      ((uint32)  (*((m) + (o)) + (*((m) + (o) + 1) << 8) + (*((m) + (o) + 2) << 16) + (*((m) + (o) + 3) << 24))))
+	((s) == S9X_8_BITS  ? ((uint32) (*((m) + (o)))) : \
+	 (s) == S9X_16_BITS ? ((uint32) (*((m) + (o))) | ((uint32) (*((m) + (o) + 1)) << 8)) : \
+	 (s) == S9X_24_BITS ? ((uint32) (*((m) + (o))) | ((uint32) (*((m) + (o) + 1)) << 8) | ((uint32) (*((m) + (o) + 2)) << 16)) : \
+	                      ((uint32) (*((m) + (o))) | ((uint32) (*((m) + (o) + 1)) << 8) | ((uint32) (*((m) + (o) + 2)) << 16) | ((uint32) (*((m) + (o) + 3)) << 24)))
 
 #define _S9XCHTDS(s, m, o) \
-	((s) == S9X_8_BITS  ?  ((int8)   (*((m) + (o)))) : \
-	 (s) == S9X_16_BITS ?  ((int16)  (*((m) + (o)) + (*((m) + (o) + 1) << 8))) : \
-	 (s) == S9X_24_BITS ? (((int32) ((*((m) + (o)) + (*((m) + (o) + 1) << 8) + (*((m) + (o) + 2) << 16)) << 8)) >> 8): \
-                           ((int32)  (*((m) + (o)) + (*((m) + (o) + 1) << 8) + (*((m) + (o) + 2) << 16) + (*((m) + (o) + 3) << 24))))
+	((s) == S9X_8_BITS  ?  ((int8)  (*((m) + (o)))) : \
+	 (s) == S9X_16_BITS ?  ((int16) ((uint32) (*((m) + (o))) | ((uint32) (*((m) + (o) + 1)) << 8))) : \
+	 (s) == S9X_24_BITS ? (((int32) (((uint32) (*((m) + (o))) | ((uint32) (*((m) + (o) + 1)) << 8) | ((uint32) (*((m) + (o) + 2)) << 16)) << 8)) >> 8) : \
+	                       ((int32) ((uint32) (*((m) + (o))) | ((uint32) (*((m) + (o) + 1)) << 8) | ((uint32) (*((m) + (o) + 2)) << 16) | ((uint32) (*((m) + (o) + 3)) << 24))))
 
 static bool8 S9xAllHex (const char *, int);
 
@@ -409,6 +409,9 @@ void S9xSearchForChange (SCheatData *d, S9xCheatComparisonType cmp, S9xCheatData
 
 	for (i = 0x10000 - l; i < 0x10000; i++)
 		BIT_CLEAR(d->SRAM_BITS, i);
+
+	for (i = 0x2000 - l; i < 0x2000; i++)
+		BIT_CLEAR(d->IRAM_BITS, i);
 }
 
 void S9xSearchForValue (SCheatData *d, S9xCheatComparisonType cmp, S9xCheatDataSize size, uint32 value, bool8 is_signed, bool8 update)
@@ -500,6 +503,9 @@ void S9xSearchForValue (SCheatData *d, S9xCheatComparisonType cmp, S9xCheatDataS
 
 	for (i = 0x10000 - l; i < 0x10000; i++)
 		BIT_CLEAR(d->SRAM_BITS, i);
+
+	for (i = 0x2000 - l; i < 0x2000; i++)
+		BIT_CLEAR(d->IRAM_BITS, i);
 }
 
 void S9xSearchForAddress (SCheatData *d, S9xCheatComparisonType cmp, S9xCheatDataSize size, uint32 value, bool8 update)
@@ -553,6 +559,9 @@ void S9xSearchForAddress (SCheatData *d, S9xCheatComparisonType cmp, S9xCheatDat
 
 	for (i = 0x10000 - l; i < 0x10000; i++)
 		BIT_CLEAR(d->SRAM_BITS, i);
+
+	for (i = 0x2000 - l; i < 0x2000; i++)
+		BIT_CLEAR(d->IRAM_BITS, i);
 }
 
 void S9xOutputCheatSearchResults (SCheatData *d)

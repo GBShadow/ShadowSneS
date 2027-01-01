@@ -217,7 +217,7 @@ Todas as ambiguidades de escopo e trade-offs estão registradas abaixo (o usuár
 | PSP-08 | P2: Estabilidade de Adhoc, PRXs, Blitter, Menu e Gráficos | Design | Pending |
 | PSP-09 | P2: Estabilidade de Adhoc, PRXs, Blitter, Menu e Gráficos | Design | Pending |
 | AV-01 | P1: Segurança de ZIP, Cheats, OpenSPC++ e Som | T24 | Verified |
-| AV-02 | P1: Segurança de ZIP, Cheats, OpenSPC++ e Som | T25 | Implementing |
+| AV-02 | P1: Segurança de ZIP, Cheats, OpenSPC++ e Som | T25, T26 | Verified |
 | AV-03 | P1: Segurança de ZIP, Cheats, OpenSPC++ e Som | T21, T22, T23 | Verified |
 | AV-04 | P1: Segurança de ZIP, Cheats, OpenSPC++ e Som | T9, T20 | Verified |
 | AV-05 | P2: Estabilidade de Adhoc, PRXs, Blitter, Menu e Gráficos | Design | Pending |

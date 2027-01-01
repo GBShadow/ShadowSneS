@@ -805,9 +805,11 @@ T41 → T42 → T43 → T44 → T45
 
 **Done when**:
 
-- [ ] `IRAM_BITS` segue mesma limpeza de tail bits que `WRAM_BITS`/`SRAM_BITS`
-- [ ] Shifts usam operandos `uint32`
-- [ ] Teste unitário em `tests/test_io_audio_regressions.cpp` valida limpeza de tail bits (1 novo teste passa)
+- [x] `IRAM_BITS` segue mesma limpeza de tail bits que `WRAM_BITS`/`SRAM_BITS`
+- [x] Shifts usam operandos `uint32`
+- [x] Teste unitário em `tests/test_io_audio_regressions.cpp` valida limpeza de tail bits (1 novo teste passa)
+
+**Status**: Done (verificado: `tests/run_host_tests.py` 40 passed, 0 failed; `cheats.o` compilado em `pspdev/pspdev:latest` sem erros)
 
 **Tests**: unit
 **Gate**: Quick

@@ -154,6 +154,21 @@ def generate_extracted_headers(out_dir: Path) -> None:
     c2_load = extract_c_function(cheats2_src, r"bool8\s+S9xLoadCheatFile\s*\([^)]*\)\s*\{")
     (out_dir / "cheats2_sut.inc").write_text(c2_add + "\n\n" + c2_load + "\n", encoding="utf-8")
 
+    cheats_src = (ROOT / "cheats.cpp").read_text(encoding="utf-8", errors="replace")
+    macros_start = cheats_src.index("#define WRAM_BITS")
+    macros_end = cheats_src.index("static bool8 S9xAllHex", macros_start)
+    ch_start = extract_c_function(cheats_src, r"void\s+S9xStartCheatSearch\s*\([^)]*\)\s*\{")
+    ch_change = extract_c_function(cheats_src, r"void\s+S9xSearchForChange\s*\([^)]*\)\s*\{")
+    ch_val = extract_c_function(cheats_src, r"void\s+S9xSearchForValue\s*\([^)]*\)\s*\{")
+    ch_addr = extract_c_function(cheats_src, r"void\s+S9xSearchForAddress\s*\([^)]*\)\s*\{")
+    (out_dir / "cheats_sut.inc").write_text(
+        cheats_src[macros_start:macros_end]
+        + "\n\n"
+        + "\n\n".join([ch_start, ch_change, ch_val, ch_addr])
+        + "\n",
+        encoding="utf-8",
+    )
+
 
 def build_unzip_objects(out_dir: Path) -> list[str]:
     """Compile real unzip.c and minimal zlib objects for host testing."""

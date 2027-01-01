@@ -705,6 +705,73 @@ static bool test_cheats2_addcheat_resets_saved_flag() {
     return Cheat.c[1].saved == TRUE && Cheat.c[1].saved_byte == 0x42;
 }
 
+// --- T26: cheats.cpp trailing IRAM_BITS cleared & unsigned shifts ---
+namespace cheats_sut {
+typedef int8_t int8;
+typedef int16_t int16;
+enum S9xCheatComparisonType {
+    S9X_LESS_THAN,
+    S9X_GREATER_THAN,
+    S9X_LESS_THAN_OR_EQUAL,
+    S9X_GREATER_THAN_OR_EQUAL,
+    S9X_EQUAL,
+    S9X_NOT_EQUAL
+};
+enum S9xCheatDataSize {
+    S9X_8_BITS,
+    S9X_16_BITS,
+    S9X_24_BITS,
+    S9X_32_BITS
+};
+struct SCheatData {
+    uint8 CWRAM[0x20000];
+    uint8 CSRAM[0x10000];
+    uint8 CIRAM[0x2000];
+    uint8 *RAM;
+    uint8 *ROM_GLOBAL;
+    uint8 *SRAM;
+    uint32 ALL_BITS[0x32000 >> 5];
+};
+#include "cheats_sut.inc"
+} // namespace cheats_sut
+
+static bool test_cheats_iram_trailing_bits_cleared() {
+    using namespace cheats_sut;
+    static uint8 ram[0x20000] = {};
+    static uint8 sram[0x10000] = {};
+    static uint8 rom_global[0x8000] = {};
+    static SCheatData d = {};
+    d.RAM = ram;
+    d.SRAM = sram;
+    d.ROM_GLOBAL = rom_global;
+
+    // Put high-bit bytes at 0x3000+0x1FFC..0x1FFF to also exercise 32-bit unsigned shift.
+    rom_global[0x4FFC] = 0x01;
+    rom_global[0x4FFD] = 0x02;
+    rom_global[0x4FFE] = 0x03;
+    rom_global[0x4FFF] = 0x80;
+
+    S9xStartCheatSearch(&d);
+    S9xSearchForValue(&d, S9X_EQUAL, S9X_32_BITS, 0x80030201u, FALSE, FALSE);
+    if (!TEST_BIT(d.IRAM_BITS, 0x1FFC)) return false;
+    if (TEST_BIT(d.IRAM_BITS, 0x1FFD) || TEST_BIT(d.IRAM_BITS, 0x1FFE) || TEST_BIT(d.IRAM_BITS, 0x1FFF)) {
+        return false;
+    }
+
+    S9xStartCheatSearch(&d);
+    S9xSearchForChange(&d, S9X_EQUAL, S9X_32_BITS, TRUE, FALSE);
+    if (TEST_BIT(d.IRAM_BITS, 0x1FFD) || TEST_BIT(d.IRAM_BITS, 0x1FFE) || TEST_BIT(d.IRAM_BITS, 0x1FFF)) {
+        return false;
+    }
+
+    S9xStartCheatSearch(&d);
+    S9xSearchForAddress(&d, S9X_GREATER_THAN_OR_EQUAL, S9X_32_BITS, 0, FALSE);
+    if (TEST_BIT(d.IRAM_BITS, 0x1FFD) || TEST_BIT(d.IRAM_BITS, 0x1FFE) || TEST_BIT(d.IRAM_BITS, 0x1FFF)) {
+        return false;
+    }
+    return true;
+}
+
 int main() {
     RUN_TEST(test_apu_init_reset_deinit_lifecycle);
     RUN_TEST(test_apu_execute2_terminates_when_cycles_stalled);
@@ -723,6 +790,7 @@ int main() {
     RUN_TEST(test_unzip_global_comment_null_and_terminated);
     RUN_TEST(test_cheats2_load_caps_at_max_cheats);
     RUN_TEST(test_cheats2_addcheat_resets_saved_flag);
+    RUN_TEST(test_cheats_iram_trailing_bits_cleared);
     std::printf("Total: %d passed, %d failed\n", g_tests_run - g_tests_failed, g_tests_failed);
     return g_tests_failed ? 1 : 0;
 }
