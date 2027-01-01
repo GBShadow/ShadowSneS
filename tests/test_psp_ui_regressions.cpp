@@ -358,6 +358,8 @@ static int os9x_daylsavings = 0;
 static int os9x_lowbat = 0;
 static int slot_occupied = 0;
 static int state_slot = 0;
+static int os9x_osk = 1;
+static int menu_current_smoothing = 0;
 static int g_inputbox_result = 1;
 static int g_save_calls = 0;
 static std::string g_last_saved_ext;
@@ -372,9 +374,10 @@ enum {
     MENU_TITLE_GENERIC_BAT_LOW = 5,
     MENU_STATE_WARNING_LOWBAT = 6,
     MENU_STATE_CONFIRMSAVE = 7,
-    MENU_STATE_ISSAVING = 8
+    MENU_STATE_ISSAVING = 8,
+    ERR_INIT_OSK = 9
 };
-static const char *s9xTYL_msg[9] = {
+static const char *s9xTYL_msg[10] = {
     " (%dh%02d)",
     " %dC",
     "BAT",
@@ -383,8 +386,27 @@ static const char *s9xTYL_msg[9] = {
     "[LOW]",
     "lowbat",
     "confirm",
-    "saving"
+    "saving",
+    "err_init_osk"
 };
+struct SceCtrlData { unsigned int Buttons; };
+static constexpr unsigned char DANZEFF_START = 1;
+static constexpr unsigned char DANZEFF_SELECT = 2;
+static std::vector<unsigned char> g_danzeff_keys;
+static size_t g_danzeff_key_idx = 0;
+static int danzeff_isinitialized() { return 1; }
+static void danzeff_moveTo(int, int) {}
+static void menu_basic(int) {}
+static void sceCtrlPeekBufferPositive(SceCtrlData *, int) {}
+static unsigned char danzeff_readInput(SceCtrlData) {
+    if (g_danzeff_key_idx < g_danzeff_keys.size()) {
+        return g_danzeff_keys[g_danzeff_key_idx++];
+    }
+    return DANZEFF_START;
+}
+static void mh_printSel_light(int, int, const char *, int, int) {}
+static void danzeff_render() {}
+static void pgScreenFlipV2() {}
 static int inputBox(const char *) { return g_inputbox_result; }
 static void msgBoxLines(const char *, int) {}
 static void os9x_save(const char *ext) {
@@ -478,6 +500,34 @@ static bool test_menu_inputname_clamps_to_21_and_big_endian_sjis() {
         if (static_cast<unsigned char>(name[i]) != 0xCC) return false;
     }
     return true;
+}
+
+static bool test_menu_inputname_danzeff_clamps_to_21_in_22_byte_buf() {
+    using namespace menu_sut;
+    char buf[30];
+    std::memset(buf, 0xCC, sizeof(buf));
+    buf[0] = '\0';
+
+    // Feed 26 printable chars ('A'..'Z') into a 22-byte Cheat.c[i].name buffer.
+    g_danzeff_keys.clear();
+    g_danzeff_key_idx = 0;
+    for (unsigned char c = 'A'; c <= 'Z'; c++) g_danzeff_keys.push_back(c);
+    g_danzeff_keys.push_back(DANZEFF_START);
+    os9x_osk = 1;
+    menu_inputName_danzeff(buf);
+
+    if (std::strlen(buf) != 21 || buf[21] != '\0') return false;
+    if (std::memcmp(buf, "ABCDEFGHIJKLMNOPQRSTU", 21) != 0) return false;
+    for (int i = 22; i < 30; i++) {
+        if (static_cast<unsigned char>(buf[i]) != 0xCC) return false;
+    }
+
+    // Backspace from empty buffer and then type 'X' must not underflow.
+    buf[0] = '\0';
+    g_danzeff_keys = { 8, 8, 'X', DANZEFF_START };
+    g_danzeff_key_idx = 0;
+    menu_inputName_danzeff(buf);
+    return std::strcmp(buf, "X") == 0;
 }
 
 static bool test_menu_pick_music_zero_tracks() {
@@ -747,10 +797,28 @@ static bool test_gfx_psp_vram_wrap_handles_large_scbase_and_line_clamp() {
     return psp_clamp_line_index(240) == 239 && psp_clamp_line_index(-1) == 0;
 }
 
-// --- T38: gfx_psp_fix.cpp OBJ vertex budget accounts for clipcount ---
+// --- T38: gfx_psp_fix.cpp VRAM wrap, line clamp and OBJ vertex budget ---
 namespace gfx_psp_fix_sut {
+typedef unsigned char uint8;
+typedef unsigned short uint16;
+typedef unsigned int uint32;
 #include "gfx_psp_fix_sut.inc"
 } // namespace gfx_psp_fix_sut
+
+static bool test_gfx_psp_fix_vram_wrap_and_line_clamp() {
+    using namespace gfx_psp_fix_sut;
+    alignas(16) uint8 vram[0x10000] = {};
+    uint16 *base = reinterpret_cast<uint16 *>(vram);
+    uint16 *sc0 = psp_fix_vram_wrap_u16(vram, 0x7C00);
+    uint16 *sc1 = psp_fix_vram_offset_u16(vram, sc0, 1024); // wraps to 0x0000
+    uint16 *sc2 = psp_fix_vram_offset_u16(vram, sc1, 1024); // 0x0400
+    uint16 *sc_big = psp_fix_vram_wrap_u16(vram, 0x10400);  // > 0x8000 u16s -> 0x0400
+    if (sc0 != base + 0x7C00 || sc1 != base + 0x0000 || sc2 != base + 0x0400) return false;
+    if (sc_big != base + 0x0400) return false;
+    return psp_fix_clamp_line_index(-3) == 0 &&
+           psp_fix_clamp_line_index(120) == 120 &&
+           psp_fix_clamp_line_index(240) == 239;
+}
 
 static bool test_gfx_psp_fix_obj_vertex_budget_includes_clipcount() {
     using namespace gfx_psp_fix_sut;
@@ -871,6 +939,7 @@ int main() {
     RUN_TEST(test_menu_savestate_slot_10_uses_zat_and_slots_0_to_9);
     RUN_TEST(test_menu_show_batteryinfo_en_ja_ch_no_overflow);
     RUN_TEST(test_menu_inputname_clamps_to_21_and_big_endian_sjis);
+    RUN_TEST(test_menu_inputname_danzeff_clamps_to_21_in_22_byte_buf);
     RUN_TEST(test_menu_pick_music_zero_tracks);
     RUN_TEST(test_menu_pick_music_one_track);
     RUN_TEST(test_pg_sjis_lookup_rejects_font404_and_oob);
@@ -886,6 +955,7 @@ int main() {
     RUN_TEST(test_gfx_copy_scanlines_advances_src_and_dst);
     RUN_TEST(test_gfx_psp_vram_wrap_stays_in_0x8000_u16);
     RUN_TEST(test_gfx_psp_vram_wrap_handles_large_scbase_and_line_clamp);
+    RUN_TEST(test_gfx_psp_fix_vram_wrap_and_line_clamp);
     RUN_TEST(test_gfx_psp_fix_obj_vertex_budget_includes_clipcount);
     RUN_TEST(test_tile_psp_stores_blank_tile_value_2);
     RUN_TEST(test_tile_psp_null_cache_ptr_safe);

@@ -185,8 +185,23 @@ def generate_extracted_headers(out_dir: Path) -> None:
     bat_fn = extract_c_function(menu_src, r"void\s+show_batteryinfo\s*\(\s*\)\s*\{")
     music_fn = extract_c_function(menu_src, r"static\s+int\s+menu_pick_music_index\s*\([^)]*\)\s*\{")
     menu_osk_fn = extract_c_function(menu_src, r"static\s+void\s+menu_osk_decode_to_sjis_clamped\s*\([^)]*\)\s*\{")
+    in_start = menu_src.index("static void menu_inputName(char *name)")
+    in_body_start = menu_src.index("const unsigned char max_name_len", in_start)
+    in_max_end = menu_src.index(";", in_body_start) + 1
+    danzeff_if = extract_c_function(menu_src[in_start:], r"if\s*\(\s*os9x_osk\s*\)\s*\{")
+    danzeff_wrapper = (
+        "static void menu_inputName_danzeff(char *name) {\n"
+        "    SceCtrlData paddata = {};\n"
+        "    int exit_osk;\n"
+        "    unsigned char key, name_pos;\n"
+        "    "
+        + menu_src[in_body_start:in_max_end]
+        + "\n    "
+        + danzeff_if
+        + "\n}\n"
+    )
     (out_dir / "menu_sut.inc").write_text(
-        "\n\n".join([savestate_fn, bat_fn, music_fn, menu_osk_fn]) + "\n", encoding="utf-8"
+        "\n\n".join([savestate_fn, bat_fn, music_fn, menu_osk_fn, danzeff_wrapper]) + "\n", encoding="utf-8"
     )
 
     pg_src = (ROOT / "psp" / "pg.c").read_text(encoding="utf-8", errors="replace")
@@ -235,8 +250,13 @@ def generate_extracted_headers(out_dir: Path) -> None:
     )
 
     gfx_psp_fix_src = (ROOT / "gfx_psp_fix.cpp").read_text(encoding="utf-8", errors="replace")
+    fix_vwrap = extract_c_function(gfx_psp_fix_src, r"static\s+inline\s+uint16\s*\*psp_fix_vram_wrap_u16\s*\([^)]*\)\s*\{")
+    fix_voff = extract_c_function(gfx_psp_fix_src, r"static\s+inline\s+uint16\s*\*psp_fix_vram_offset_u16\s*\([^)]*\)\s*\{")
+    fix_lclamp = extract_c_function(gfx_psp_fix_src, r"static\s+inline\s+uint32\s+psp_fix_clamp_line_index\s*\([^)]*\)\s*\{")
     fix_budget = extract_c_function(gfx_psp_fix_src, r"static\s+inline\s+int\s+psp_obj_vertex_budget\s*\([^)]*\)\s*\{")
-    (out_dir / "gfx_psp_fix_sut.inc").write_text(fix_budget + "\n", encoding="utf-8")
+    (out_dir / "gfx_psp_fix_sut.inc").write_text(
+        "\n\n".join([fix_vwrap, fix_voff, fix_lclamp, fix_budget]) + "\n", encoding="utf-8"
+    )
 
     tile_src = (ROOT / "tile_psp.cpp").read_text(encoding="utf-8", errors="replace")
     tile_store = extract_c_function(tile_src, r"static\s+inline\s+int\s+tile_cache_store_is_blank\s*\([^)]*\)\s*\{")
