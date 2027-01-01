@@ -218,8 +218,12 @@ static void SetSPC7110SRAMMap (uint8);
 void S9xInitSPC7110 (void)
 {
 	if (s7emu.decomp.decomp_buffer == NULL)
+	{
 		s7emu.decomp.decomp_buffer =
 			(uint8_t *)malloc(s7emu.decomp.decomp_buffer_size * sizeof(uint8_t));
+		if (s7emu.decomp.decomp_buffer == NULL)
+			return;
+	}
 	s7emu.power();
 	memset(RTCData.reg, 0, 20);
 }
@@ -389,8 +393,11 @@ void S9xSPC7110PreSaveState (void)
 	s7snap.decomp_mode   = (uint32) s7emu.decomp.decomp_mode;
 	s7snap.decomp_offset = (uint32) s7emu.decomp.decomp_offset;
 
-	for (int i = 0; i < SPC7110_DECOMP_BUFFER_SIZE; i++)
-		s7snap.decomp_buffer[i] = s7emu.decomp.decomp_buffer[i];
+	if (s7emu.decomp.decomp_buffer != NULL)
+	{
+		for (int i = 0; i < SPC7110_DECOMP_BUFFER_SIZE; i++)
+			s7snap.decomp_buffer[i] = s7emu.decomp.decomp_buffer[i];
+	}
 
 	s7snap.decomp_buffer_rdoffset = (uint32) s7emu.decomp.decomp_buffer_rdoffset;
 	s7snap.decomp_buffer_wroffset = (uint32) s7emu.decomp.decomp_buffer_wroffset;
@@ -470,12 +477,28 @@ void S9xSPC7110PostLoadState ()
 	s7emu.decomp.decomp_mode   = (unsigned) s7snap.decomp_mode;
 	s7emu.decomp.decomp_offset = (unsigned) s7snap.decomp_offset;
 
-	for (int i = 0; i < SPC7110_DECOMP_BUFFER_SIZE; i++)
-		s7emu.decomp.decomp_buffer[i] = s7snap.decomp_buffer[i];
+	if (s7emu.decomp.decomp_buffer != NULL)
+	{
+		for (int i = 0; i < SPC7110_DECOMP_BUFFER_SIZE; i++)
+			s7emu.decomp.decomp_buffer[i] = s7snap.decomp_buffer[i];
+	}
 
-	s7emu.decomp.decomp_buffer_rdoffset = (unsigned) s7snap.decomp_buffer_rdoffset;
-	s7emu.decomp.decomp_buffer_wroffset = (unsigned) s7snap.decomp_buffer_wroffset;
-	s7emu.decomp.decomp_buffer_length   = (unsigned) s7snap.decomp_buffer_length;
+	if (s7emu.decomp.decomp_buffer_size > 0)
+	{
+		unsigned mask = (unsigned) s7emu.decomp.decomp_buffer_size - 1;
+		s7emu.decomp.decomp_buffer_rdoffset = (unsigned) s7snap.decomp_buffer_rdoffset & mask;
+		s7emu.decomp.decomp_buffer_wroffset = (unsigned) s7snap.decomp_buffer_wroffset & mask;
+		s7emu.decomp.decomp_buffer_length   =
+			((unsigned) s7snap.decomp_buffer_length > (unsigned) s7emu.decomp.decomp_buffer_size)
+				? (unsigned) s7emu.decomp.decomp_buffer_size
+				: (unsigned) s7snap.decomp_buffer_length;
+	}
+	else
+	{
+		s7emu.decomp.decomp_buffer_rdoffset = 0;
+		s7emu.decomp.decomp_buffer_wroffset = 0;
+		s7emu.decomp.decomp_buffer_length   = 0;
+	}
 
 	for (int i = 0; i < 32; i++)
 	{

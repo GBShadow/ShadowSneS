@@ -525,8 +525,10 @@ T41 → T42 → T43 → T44 → T45
 
 **Done when**:
 
-- [ ] Offsets restaurados sempre permanecem dentro de `[0, decomp_buffer_size - 1]` e buffers nulos são ignorados com segurança
-- [ ] Teste unitário em `tests/test_core_regressions.cpp` valida mascaramento de offsets fora do range (1 novo teste passa)
+- [x] Offsets restaurados sempre permanecem dentro de `[0, decomp_buffer_size - 1]` e buffers nulos são ignorados com segurança
+- [x] Teste unitário em `tests/test_core_regressions.cpp` valida mascaramento de offsets fora do range (1 novo teste passa)
+
+**Status**: Done (verificado: `tests/run_host_tests.py` 20 passed, 0 failed; `spc7110.o` compilado em `pspdev/pspdev:latest` sem erros nem warnings)
 
 **Tests**: unit
 **Gate**: Build

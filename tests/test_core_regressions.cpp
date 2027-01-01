@@ -422,6 +422,72 @@ static bool test_spc7110_datarom_negative_and_huge_adjust() {
     return chip.datarom_addr(0) == 0x100000;
 }
 
+// --- T16: spc7110.cpp S9xSPC7110PostLoadState NULL check & ring-buffer masking ---
+namespace spc7110_sut {
+static constexpr int SPC7110_DECOMP_BUFFER_SIZE = 64;
+struct ContextState { uint8 index = 0; uint8 invert = 0; };
+struct DecompState {
+    unsigned decomp_mode = 0, decomp_offset = 0;
+    static constexpr unsigned decomp_buffer_size = SPC7110_DECOMP_BUFFER_SIZE;
+    uint8 *decomp_buffer = nullptr;
+    unsigned decomp_buffer_rdoffset = 0, decomp_buffer_wroffset = 0, decomp_buffer_length = 0;
+    ContextState context[32];
+};
+struct SPC7110 {
+    enum RTC_State { RTCS_Inactive = 0 };
+    enum RTC_Mode { RTCM_Linear = 0 };
+    uint8 r4801=0,r4802=0,r4803=0,r4804=0,r4805=0,r4806=0,r4807=0,r4808=0,r4809=0,r480a=0,r480b=0,r480c=0;
+    uint8 r4811=0,r4812=0,r4813=0,r4814=0,r4815=0,r4816=0,r4817=0,r4818=0,r481x=0;
+    bool r4814_latch=false,r4815_latch=false;
+    uint8 r4820=0,r4821=0,r4822=0,r4823=0,r4824=0,r4825=0,r4826=0,r4827=0,r4828=0,r4829=0,r482a=0,r482b=0,r482c=0,r482d=0,r482e=0,r482f=0;
+    uint8 r4830=0,r4831=0,r4832=0,r4833=0,r4834=0;
+    unsigned dx_offset=0,ex_offset=0,fx_offset=0;
+    uint8 r4840=0,r4841=0,r4842=0;
+    RTC_State rtc_state=RTCS_Inactive;
+    RTC_Mode rtc_mode=RTCM_Linear;
+    unsigned rtc_index=0;
+    DecompState decomp;
+    void update_time(int) {}
+};
+struct SnapState {
+    uint8 r4801=0,r4802=0,r4803=0,r4804=0,r4805=0,r4806=0,r4807=0,r4808=0,r4809=0,r480a=0,r480b=0,r480c=0;
+    uint8 r4811=0,r4812=0,r4813=0,r4814=0,r4815=0,r4816=0,r4817=0,r4818=0,r481x=0;
+    bool8 r4814_latch=FALSE,r4815_latch=FALSE;
+    uint8 r4820=0,r4821=0,r4822=0,r4823=0,r4824=0,r4825=0,r4826=0,r4827=0,r4828=0,r4829=0,r482a=0,r482b=0,r482c=0,r482d=0,r482e=0,r482f=0;
+    uint8 r4830=0,r4831=0,r4832=0,r4833=0,r4834=0;
+    uint32 dx_offset=0,ex_offset=0,fx_offset=0;
+    uint8 r4840=0,r4841=0,r4842=0;
+    int32 rtc_state=0,rtc_mode=0;
+    uint32 rtc_index=0,decomp_mode=0,decomp_offset=0;
+    uint8 decomp_buffer[SPC7110_DECOMP_BUFFER_SIZE] = {};
+    uint32 decomp_buffer_rdoffset=0,decomp_buffer_wroffset=0,decomp_buffer_length=0;
+    ContextState context[32];
+};
+static SPC7110 s7emu;
+static SnapState s7snap;
+#include "spc7110_sut.inc"
+} // namespace spc7110_sut
+
+static bool test_spc7110_postload_masks_offsets_and_guards_null() {
+    using namespace spc7110_sut;
+    // 1. NULL decomp_buffer must not crash, and out-of-range offsets must be masked to [0, 63].
+    s7emu.decomp.decomp_buffer = nullptr;
+    s7snap.decomp_buffer_rdoffset = 0x12345; // & 63 == 5
+    s7snap.decomp_buffer_wroffset = 0xfffff; // & 63 == 63
+    s7snap.decomp_buffer_length = 9999;      // clamped to 64
+    S9xSPC7110PostLoadState();
+    if (s7emu.decomp.decomp_buffer_rdoffset != (0x12345u & 63u)) return false;
+    if (s7emu.decomp.decomp_buffer_wroffset != 63u) return false;
+    if (s7emu.decomp.decomp_buffer_length != 64u) return false;
+
+    // 2. Non-NULL decomp_buffer copies all 64 bytes accurately.
+    uint8 buf[SPC7110_DECOMP_BUFFER_SIZE] = {};
+    for (int i = 0; i < SPC7110_DECOMP_BUFFER_SIZE; i++) s7snap.decomp_buffer[i] = static_cast<uint8>(i + 10);
+    s7emu.decomp.decomp_buffer = buf;
+    S9xSPC7110PostLoadState();
+    return buf[0] == 10 && buf[63] == 73;
+}
+
 int main() {
     RUN_TEST(test_mainloop_syncs_pcw_when_pcbase_valid);
     RUN_TEST(test_mainloop_guards_null_pcbase);
@@ -437,6 +503,7 @@ int main() {
     RUN_TEST(test_spc7110_datarom_zero_or_small_size);
     RUN_TEST(test_spc7110_datarom_negative_size);
     RUN_TEST(test_spc7110_datarom_negative_and_huge_adjust);
+    RUN_TEST(test_spc7110_postload_masks_offsets_and_guards_null);
     std::printf("Total: %d passed, %d failed\n", g_tests_run - g_tests_failed, g_tests_failed);
     return g_tests_failed ? 1 : 0;
 }

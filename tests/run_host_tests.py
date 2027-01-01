@@ -99,6 +99,12 @@ def generate_extracted_headers(out_dir: Path) -> None:
     )
     (out_dir / "spc7110emu_sut.inc").write_text(datarom_fn + "\n", encoding="utf-8")
 
+    spc7110_src = (ROOT / "spc7110.cpp").read_text(encoding="utf-8", errors="replace")
+    postload_fn = extract_c_function(
+        spc7110_src, r"void\s+S9xSPC7110PostLoadState\s*\(\s*\)\s*\{"
+    )
+    (out_dir / "spc7110_sut.inc").write_text(postload_fn + "\n", encoding="utf-8")
+
 
 def main() -> int:
     ran = 0

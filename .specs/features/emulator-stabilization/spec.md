@@ -204,7 +204,7 @@ Todas as ambiguidades de escopo e trade-offs estão registradas abaixo (o usuár
 | CORE-04 | P1: Integridade do Núcleo SNES e Regressões dos Backports 1.53 | T13, T14 | Verified |
 | CORE-05 | P1: Integridade do Núcleo SNES e Regressões dos Backports 1.53 | T11 | Verified |
 | CORE-06 | P1: Integridade do Núcleo SNES e Regressões dos Backports 1.53 | T14 | Verified |
-| CORE-07 | P1: Integridade do Núcleo SNES e Regressões dos Backports 1.53 | T15, T16 | Implementing |
+| CORE-07 | P1: Integridade do Núcleo SNES e Regressões dos Backports 1.53 | T15, T16 | Verified |
 | CORE-08 | P1: Integridade do Núcleo SNES e Regressões dos Backports 1.53 | Design | Pending |
 | CORE-09 | P1: Integridade do Núcleo SNES e Regressões dos Backports 1.53 | T11, T18 | Implementing |
 | PSP-01 | P1: Segurança de Memória, Threading e Saves na Camada PSP | Design | Pending |
