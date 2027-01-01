@@ -195,6 +195,10 @@ def generate_extracted_headers(out_dir: Path) -> None:
     ui_fmt_fn = extract_c_function(ui_src, r"static\s+void\s+ui_format_code_box\s*\([^)]*\)\s*\{")
     (out_dir / "psp_ui_sut.inc").write_text(ui_fmt_fn + "\n", encoding="utf-8")
 
+    dec_src = (ROOT / "psp" / "decrypt.c").read_text(encoding="utf-8", errors="replace")
+    dec_body = dec_src.replace('#include "psp.h"', "")
+    (out_dir / "decrypt_sut.inc").write_text(dec_body + "\n", encoding="utf-8")
+
 
 def build_unzip_objects(out_dir: Path) -> list[str]:
     """Compile real unzip.c and minimal zlib objects for host testing."""

@@ -972,8 +972,10 @@ T41 → T42 → T43 → T44 → T45
 
 **Done when**:
 
-- [ ] `cppcheck` reporta `0` `bufferAccessOutOfBounds` em `psp/decrypt.c`
-- [ ] Teste unitário em `tests/test_psp_ui_regressions.cpp` exercita `decrypt()` com chave <32 e >32 bytes (2 novos testes passam)
+- [x] `cppcheck` reporta `0` `bufferAccessOutOfBounds` em `psp/decrypt.c`
+- [x] Teste unitário em `tests/test_psp_ui_regressions.cpp` exercita `decrypt()` com chave <32 e >32 bytes (2 novos testes passam)
+
+**Status**: Done (verificado: `tests/run_host_tests.py` 53 passed, 0 failed; `cppcheck` 0 avisos em `psp/decrypt.c`; `psp/decrypt.o` compilado em `pspdev/pspdev:latest` sem erros nem warnings)
 
 **Tests**: unit
 **Gate**: Static

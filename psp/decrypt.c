@@ -148,16 +148,18 @@ int decrypt(char *in,char *out,int size_in,char *buff_cle) {
 	/* if the user enter a key < 32 characters, characters of the default */
 	/* password will be used */
 	
-	strcpy((char *)cle,"abcdefghijklmnopqrstuvwxyz012345");
+	memcpy(cle, "abcdefghijklmnopqrstuvwxyz012345", 32);
 	
 	/*printf ("PC1 Cipher 256 bits \nDECRYPT file OUT.BIN to IN.BIN\n");
 	printf("Enter a 32 chars password:");
 	gets(buff);*/
 	
-	if (strlen(buff_cle)>32)
-	{ count=32; }
-	else
-	{count=strlen(buff_cle);}
+	if (buff_cle) {
+		size_t key_len = strlen(buff_cle);
+		count = key_len > 32 ? 32 : (int)key_len;
+	} else {
+		count = 0;
+	}
 	
 	for (c1=0;c1<count;c1++)
 	{

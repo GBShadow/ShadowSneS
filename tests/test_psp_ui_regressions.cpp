@@ -477,6 +477,33 @@ static bool test_psp_ui_format_code_box_mask() {
     return std::strcmp(out, "Enter Code\n\nPAR: ABCD-12\n       ^    \n") == 0;
 }
 
+// --- T32: psp/decrypt.c cle[32] copy without 1-byte overflow ---
+namespace decrypt_sut {
+#include "decrypt_sut.inc"
+} // namespace decrypt_sut
+
+static bool test_decrypt_short_key_matches_default_tail() {
+    using namespace decrypt_sut;
+    char key_short[] = "abc";
+    char key_full[] = "abcdefg" "hijklmnopqrstuvwxyz012345";
+    char src[8] = { 1, 2, 3, 4, 5, 6, 7, 8 };
+    char out1[8] = {}, out2[8] = {};
+    decrypt(src, out1, sizeof(src), key_short);
+    decrypt(src, out2, sizeof(src), key_full);
+    return std::memcmp(out1, out2, sizeof(src)) == 0;
+}
+
+static bool test_decrypt_long_key_truncates_at_32() {
+    using namespace decrypt_sut;
+    char key_32[] = "01234567890123456789012345678901";
+    char key_40[] = "01234567890123456789012345678901EXTRA999";
+    char src[8] = { 10, 20, 30, 40, 50, 60, 70, 80 };
+    char out1[8] = {}, out2[8] = {};
+    decrypt(src, out1, sizeof(src), key_32);
+    decrypt(src, out2, sizeof(src), key_40);
+    return std::memcmp(out1, out2, sizeof(src)) == 0;
+}
+
 int main() {
     RUN_TEST(test_loadfname_without_extension_does_not_crash);
     RUN_TEST(test_getstate_closes_only_when_open_succeeds);
@@ -493,6 +520,8 @@ int main() {
     RUN_TEST(test_menu_pick_music_one_track);
     RUN_TEST(test_pg_sjis_lookup_rejects_font404_and_oob);
     RUN_TEST(test_psp_ui_format_code_box_mask);
+    RUN_TEST(test_decrypt_short_key_matches_default_tail);
+    RUN_TEST(test_decrypt_long_key_truncates_at_32);
     std::printf("Total: %d passed, %d failed\n", g_tests_run - g_tests_failed, g_tests_failed);
     return g_tests_failed ? 1 : 0;
 }
