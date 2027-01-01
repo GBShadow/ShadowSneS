@@ -312,6 +312,44 @@ static bool test_psp_save_filename_without_slash_or_dot() {
     return std::strcmp(r2, "ms0:/SAVES/game.z00") == 0;
 }
 
+// --- T28: psp/filer.c SJISCopy & empty directory selection clamp ---
+namespace filer_sut {
+struct SceIoDirent { char d_name[256]; };
+#include "filer_sut.inc"
+} // namespace filer_sut
+
+static bool test_filer_sjis_copy_preserves_trail_bytes() {
+    using namespace filer_sut;
+    SceIoDirent ent = {};
+    // Lead 0x82 + trail 0x61 ('a' value!) must NOT be uppercased to 0x41.
+    // Lead 0xE0 + trail 0x62 ('b' value!) must NOT be uppercased to 0x42.
+    // ASCII 'a' -> 'A', 'z' -> 'Z'.
+    const unsigned char raw[] = { 0x82, 0x61, 0xE0, 0x62, 'a', 'z', 0x00 };
+    std::memcpy(ent.d_name, raw, sizeof(raw));
+    char out[256];
+    std::memset(out, 0xAA, sizeof(out));
+    SJISCopy(&ent, out);
+    return static_cast<unsigned char>(out[0]) == 0x82 &&
+           static_cast<unsigned char>(out[1]) == 0x61 &&
+           static_cast<unsigned char>(out[2]) == 0xE0 &&
+           static_cast<unsigned char>(out[3]) == 0x62 &&
+           out[4] == 'A' && out[5] == 'Z' && out[6] == '\0';
+}
+
+static bool test_filer_empty_dir_never_negative_sel() {
+    using namespace filer_sut;
+    int sel = -1, top = -5;
+    filer_clamp_selection(&sel, &top, 0, 20);
+    if (sel != 0 || top != 0) return false;
+    sel = 5; top = 3;
+    filer_clamp_selection(&sel, &top, 0, 20);
+    if (sel != 0 || top != 0) return false;
+    // Non-empty wrap still works.
+    sel = -1; top = 0;
+    filer_clamp_selection(&sel, &top, 5, 20);
+    return sel == 4 && top == 0;
+}
+
 int main() {
     RUN_TEST(test_loadfname_without_extension_does_not_crash);
     RUN_TEST(test_getstate_closes_only_when_open_succeeds);
@@ -320,6 +358,8 @@ int main() {
     RUN_TEST(test_psp_osk_decode_bounds_and_sjis);
     RUN_TEST(test_psp_osk_decode_ascii_single_byte);
     RUN_TEST(test_psp_save_filename_without_slash_or_dot);
+    RUN_TEST(test_filer_sjis_copy_preserves_trail_bytes);
+    RUN_TEST(test_filer_empty_dir_never_negative_sel);
     std::printf("Total: %d passed, %d failed\n", g_tests_run - g_tests_failed, g_tests_failed);
     return g_tests_failed ? 1 : 0;
 }

@@ -861,10 +861,12 @@ T41 → T42 → T43 → T44 → T45
 
 **Done when**:
 
-- [ ] `psp/filer.o` compila em `pspdev/pspdev:latest` sem erros nem warning de `timercmp` redefinido
-- [ ] `SJISCopy` preserva bytes `0x81..0x9F` e `0xE0..0xEF` sem corromper trail bytes
-- [ ] `nfiles == 0` nunca acessa `files[-1]`
-- [ ] Testes unitários em `tests/test_psp_ui_regressions.cpp` cobrem `SJISCopy` e guarda `nfiles == 0` (2 novos testes passam)
+- [x] `psp/filer.o` compila em `pspdev/pspdev:latest` sem erros nem warning de `timercmp` redefinido
+- [x] `SJISCopy` preserva bytes `0x81..0x9F` e `0xE0..0xEF` sem corromper trail bytes
+- [x] `nfiles == 0` nunca acessa `files[-1]`
+- [x] Testes unitários em `tests/test_psp_ui_regressions.cpp` cobrem `SJISCopy` e guarda `nfiles == 0` (2 novos testes passam)
+
+**Status**: Done (verificado: `tests/run_host_tests.py` 45 passed, 0 failed; `psp/filer.o` compilado em `pspdev/pspdev:latest` sem erros nem warnings)
 
 **Tests**: unit
 **Gate**: Quick

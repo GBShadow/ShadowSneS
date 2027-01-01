@@ -174,6 +174,11 @@ def generate_extracted_headers(out_dir: Path) -> None:
     osk_fn = extract_c_function(psp_cpp, r"static\s+void\s+os9x_osk_decode_to_sjis\s*\([^)]*\)\s*\{")
     (out_dir / "psp_cpp_sut.inc").write_text(save_fn + "\n\n" + osk_fn + "\n", encoding="utf-8")
 
+    filer_src = (ROOT / "psp" / "filer.c").read_text(encoding="utf-8", errors="replace")
+    sjis_fn = extract_c_function(filer_src, r"static\s+void\s+SJISCopy\s*\([^)]*\)\s*\{")
+    clamp_fn = extract_c_function(filer_src, r"static\s+void\s+filer_clamp_selection\s*\([^)]*\)\s*\{")
+    (out_dir / "filer_sut.inc").write_text(sjis_fn + "\n\n" + clamp_fn + "\n", encoding="utf-8")
+
 
 def build_unzip_objects(out_dir: Path) -> list[str]:
     """Compile real unzip.c and minimal zlib objects for host testing."""

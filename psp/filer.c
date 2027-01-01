@@ -70,9 +70,11 @@ char FilerMsg[256];
 char FileName[MAXPATH];
 u16 *filer_bg;
 
+#ifndef timercmp
 #define timercmp(a, b, CMP)	(((a)->tv_sec == (b)->tv_sec) ? ((a)->tv_usec CMP (b)->tv_usec) : ((a)->tv_sec CMP (b)->tv_sec))
+#endif
 
-struct timeval filer_next,filer_cur;
+SceKernelTimeval filer_next,filer_cur;
 
 extern void show_bg(u16 *bg);
 
@@ -80,21 +82,39 @@ extern void show_bg(u16 *bg);
 // クイックソート
 static void SJISCopy(struct SceIoDirent *a, char *file)
 {
-	char ca;
-	int i;
+	unsigned char ca;
+	size_t i, len = strlen(a->d_name);
 
-	for(i=0;i<=strlen(a->d_name);i++){
-		ca = a->d_name[i];
+	for(i=0;i<=len;i++){
+		ca = (unsigned char)a->d_name[i];
 		if (((0x81 <= ca)&&(ca <= 0x9f))
 		|| ((0xe0 <= ca)&&(ca <= 0xef))){
-			file[i++] = ca;
-			file[i] = a->d_name[i];
+			file[i] = (char)ca;
+			if (i < len) {
+				i++;
+				file[i] = a->d_name[i];
+			}
 		}
 		else{
 			if(ca>='a' && ca<='z') ca-=0x20;
-			file[i] = ca;
+			file[i] = (char)ca;
 		}
 	}
+}
+
+static void filer_clamp_selection(int *sel, int *top, int nfiles, int rows)
+{
+	if (nfiles <= 0) {
+		*sel = 0;
+		*top = 0;
+		return;
+	}
+	if (*top > nfiles - rows) *top = nfiles - rows;
+	if (*top < 0) *top = 0;
+	if (*sel >= nfiles) *sel = 0;
+	if (*sel < 0) *sel = nfiles - 1;
+	if (*sel >= *top + rows) *top = *sel - rows + 1;
+	if (*sel < *top) *top = *sel;
 }
 //#include <curl\stdcheaders.h>
 static int cmpFile(SceIoDirent *a, SceIoDirent *b) {
@@ -205,8 +225,12 @@ static void getDir(const char *path) {
 				
 		if(files[nfiles].d_name[0] == '.') continue;
 				
-		if(files[nfiles].d_stat.st_attr == TYPE_DIR){
-			strcat(files[nfiles].d_name, "/");
+		if(files[nfiles].d_stat.st_attr & FIO_SO_IFDIR){
+			size_t len = strlen(files[nfiles].d_name);
+			if (len + 1 < sizeof(files[nfiles].d_name)) {
+				files[nfiles].d_name[len] = '/';
+				files[nfiles].d_name[len + 1] = '\0';
+			}
 			nfiles++;
 			continue;
 		}
@@ -238,7 +262,7 @@ static void getDirJpeg() {
 				
 		if(files_jpeg[nfiles_jpeg].d_name[0] == '.') continue;
 				
-		if(files_jpeg[nfiles_jpeg].d_stat.st_attr == TYPE_DIR) {
+		if(files_jpeg[nfiles_jpeg].d_stat.st_attr & FIO_SO_IFDIR) {
 			continue;
 		}
 
@@ -283,8 +307,12 @@ static void getDirNoExt(const char *path) {
 				
 		if(files[nfiles].d_name[0] == '.') continue;
 				
-		if(files[nfiles].d_stat.st_attr == TYPE_DIR){
-			strcat(files[nfiles].d_name, "/");
+		if(files[nfiles].d_stat.st_attr & FIO_SO_IFDIR){
+			size_t len = strlen(files[nfiles].d_name);
+			if (len + 1 < sizeof(files[nfiles].d_name)) {
+				files[nfiles].d_name[len] = '/';
+				files[nfiles].d_name[len + 1] = '\0';
+			}
 			nfiles++;
 			continue;
 		}
@@ -441,24 +469,31 @@ int getFilePath(char *out,int can_exit) {
 		}
 		show_bg(filer_bg);
 
-    if ((image_loaded==2)&&( nopress )) { //try new one if not keeping key pressed
+    if ((image_loaded==2)&&( nopress )&&(nfiles > 0)&&(sel >= 0)&&(sel < nfiles)) { //try new one if not keeping key pressed
     	if ((files[sel].d_stat.st_attr == TYPE_FILE)&&(jpeg_files[sel])) {
 				char filename [MAXPATH + 1];
 				char *fname;
 				const char *p;
 				const char *src;
-				char *dst = filename;
+				size_t save_len, base_len;
 				int n;
 				debug_log("check jpeg");
-				src = SaveDir;
-				while (*src) *dst++ = *src++;
-				*dst++ = '/';
-				fname = dst;
+				save_len = strlen(SaveDir);
+				if (save_len >= MAXPATH - 1) save_len = MAXPATH - 2;
+				memcpy(filename, SaveDir, save_len);
+				filename[save_len++] = '/';
+				fname = filename + save_len;
 				src = files[sel].d_name;
-				p = strrchr(files[sel].d_name, '.');
-				while (src <= p) *dst++ = *src++;
-				src = "jpg";
-				while ((*dst++ = *src++)) ;
+				p = strrchr(src, '.');
+				base_len = p ? (size_t)(p - src + 1) : strlen(src);
+				if (base_len + 4 > MAXPATH - save_len) {
+					base_len = (MAXPATH - save_len > 4) ? (MAXPATH - save_len - 4) : 0;
+				}
+				memcpy(fname, src, base_len);
+				if (!p && base_len + 1 < MAXPATH - save_len) {
+					fname[base_len++] = '.';
+				}
+				snprintf(fname + base_len, sizeof(filename) - save_len - base_len, "jpg");
 
 				for (n=0;n<nfiles_jpeg;n++){
 					if (!strcasecmp(fname, files_jpeg[n].d_name)) break;
@@ -477,36 +512,40 @@ int getFilePath(char *out,int can_exit) {
 
 		if(new_pad & (os9x_btn_positive_code|PSP_CTRL_SQUARE)){
 			int is_square=new_pad & PSP_CTRL_SQUARE;
-			if(files[sel].d_stat.st_attr == TYPE_DIR){
-				if(!strcmp(files[sel].d_name,"..") || files[sel].d_name[3] == ':')
-					{  up=1; }
-				else {
-					strcat(path,files[sel].d_name);
-					getDir(path);
-					//init jpeg stuff
-					getDirJpeg();
-					memset(jpeg_files,1,MAX_ENTRY);
-					image_loaded=2;
+			if (nfiles > 0 && sel >= 0 && sel < nfiles) {
+				if(files[sel].d_stat.st_attr & FIO_SO_IFDIR){
+					if(!strcmp(files[sel].d_name,"..") || files[sel].d_name[3] == ':')
+						{  up=1; }
+					else {
+						size_t plen = strlen(path);
+						if (plen < MAXPATH - 1) {
+							snprintf(path + plen, MAXPATH - plen, "%s", files[sel].d_name);
+						}
+						getDir(path);
+						//init jpeg stuff
+						getDirJpeg();
+						memset(jpeg_files,1,MAX_ENTRY);
+						image_loaded=2;
+						
+						
+						sel=0;
+						while (get_pad()) pgWaitV();	
+					}
+				}else{
+							snprintf(out, MAXPATH, "%s%s", path, files[sel].d_name);
+							snprintf(LastPath, MAXPATH, "%s", path);
 					
-					
-					sel=0;
-					while (get_pad()) pgWaitV();	
+							retval= (is_square?2:1);
+							break;
 				}
-			}else{
-						strcpy(out, path);
-						strcat(out, files[sel].d_name);
-						strcpy(LastPath,path);
-				
-						retval= (is_square?2:1);
-						break;
-			 }
-			}		
+			}
+		}
         else if(new_pad & os9x_btn_negative_code)   { if (can_exit) {retval= 0;break;} }
         else if(new_pad & PSP_CTRL_TRIANGLE){ up=1;     }
         else if(new_pad & PSP_CTRL_UP)      { sel--;image_loaded=2;os9x_beep1();    }
         else if(new_pad & PSP_CTRL_DOWN)    { sel++;image_loaded=2;os9x_beep1();    }
         else if(new_pad & PSP_CTRL_LEFT)    { sel-=10;if (sel<0) sel=0;image_loaded=2;os9x_beep1(); }
-        else if(new_pad & PSP_CTRL_RIGHT)   { sel+=10;if(sel >= nfiles) sel=nfiles-1;image_loaded=2;os9x_beep1();  }
+        else if(new_pad & PSP_CTRL_RIGHT)   { sel+=10;if(nfiles>0 && sel >= nfiles) sel=nfiles-1;else if(nfiles<=0) sel=0;image_loaded=2;os9x_beep1();  }
 #ifdef HOME_HOOK
         if( readHomeButton() > 0 )
         {
@@ -524,11 +563,10 @@ int getFilePath(char *out,int can_exit) {
         }
 #endif
         else if(new_pad & PSP_CTRL_SELECT){ 
-        		if (inputBox(s9xTYL_msg[ASK_DELETE])) {
+        		if (nfiles > 0 && sel >= 0 && sel < nfiles && inputBox(s9xTYL_msg[ASK_DELETE])) {
   						msgBoxLines(s9xTYL_msg[INFO_DELETING], 0);
-  						strcpy(out, path);
-							strcat(out, files[sel].d_name);
-							strcpy(LastPath,path);
+  						snprintf(out, MAXPATH, "%s%s", path, files[sel].d_name);
+						snprintf(LastPath, MAXPATH, "%s", path);
   						remove(out);
   						sel--;image_loaded=2; 
   						reload_entries=2;
@@ -555,16 +593,19 @@ int getFilePath(char *out,int can_exit) {
 			up=0;
 			if(path[5]){
 				p=strrchr(path,'/');
-				*p=0;
-				p=strrchr(path,'/');
-				p++;
-				strcpy(oldDir,p);
-				strcat(oldDir,"/");
-				*p=0;
-				reload_entries=1;				
-			} else if (files[0].d_name[3] == ':') {
-				strcpy(oldDir, path);
-				strcpy(path, files[0].d_name);
+				if (p) {
+					*p=0;
+					p=strrchr(path,'/');
+					if (p) {
+						p++;
+						snprintf(oldDir, sizeof(oldDir), "%s/", p);
+						*p=0;
+						reload_entries=1;
+					}
+				}
+			} else if (nfiles > 0 && files[0].d_name[3] == ':') {
+				snprintf(oldDir, sizeof(oldDir), "%s", path);
+				snprintf(path, sizeof(path), "%s", files[0].d_name);
 				getDirNoExt(path);
 				sel = top = 0;
 			}
@@ -593,12 +634,7 @@ int getFilePath(char *out,int can_exit) {
 		
 		
 		
-		if(top > nfiles-rows)	top=nfiles-rows;
-		if(top < 0)				top=0;
-		if(sel >= nfiles)		sel=0;
-		if(sel < 0)				sel=nfiles-1;
-		if(sel >= top+rows)		top=sel-rows+1;
-		if(sel < top)			top=sel;
+		filer_clamp_selection(&sel, &top, nfiles, rows);
 		
         if(bMsg) {
           mh_print(1,0,FilerMsg,TITLE_COL);
@@ -607,13 +643,13 @@ int getFilePath(char *out,int can_exit) {
           mh_print(8,0,path,PATH_COL);
         }
 	if (can_exit)
-		sprintf(tmp,
+		snprintf(tmp, sizeof(tmp),
 			s9xTYL_msg[FILER_STATUS_CANEXIT1], os9x_btn_positive_str, os9x_btn_negative_str,
-				files[0].d_name[3] == ':' ? files[0].d_name : s9xTYL_msg[FILER_STATUS_PARDIR]);
+				(nfiles > 0 && files[0].d_name[3] == ':') ? files[0].d_name : s9xTYL_msg[FILER_STATUS_PARDIR]);
 	else
-		sprintf(tmp,
+		snprintf(tmp, sizeof(tmp),
 			s9xTYL_msg[FILER_STATUS_NOEXIT1], os9x_btn_positive_str,
-				files[0].d_name[3] == ':' ? files[0].d_name : s9xTYL_msg[FILER_STATUS_PARDIR]);
+				(nfiles > 0 && files[0].d_name[3] == ':') ? files[0].d_name : s9xTYL_msg[FILER_STATUS_PARDIR]);
         mh_print(4, 260, tmp, INFOBAR_COL);
         	
 		if(nfiles > rows){
@@ -630,7 +666,7 @@ int getFilePath(char *out,int can_exit) {
 			if(top+i >= nfiles) break;
 			if(top+i == sel) color = SEL_COL;
 			else			 color = FILE_COL;
-			if (files[top+i].d_stat.st_attr==TYPE_DIR){
+			if (files[top+i].d_stat.st_attr & FIO_SO_IFDIR){
 				if (color==SEL_COL) color=SELDIR_COL;
 				else color = DIR_COL;
 			}
@@ -763,29 +799,33 @@ int getNoExtFilePath(char *out,int can_exit) {
 		}
         				        
 		if(new_pad & os9x_btn_positive_code){
-			if(files[sel].d_stat.st_attr == TYPE_DIR){
-				if(!strcmp(files[sel].d_name,"..") || files[sel].d_name[3] == ':')
-					{  up=1; }
-                else{
-					strcat(path, files[sel].d_name);
-					getDirNoExt(path);					
-					sel=0;
-					while (get_pad()) pgWaitV();	
+			if (nfiles > 0 && sel >= 0 && sel < nfiles) {
+				if(files[sel].d_stat.st_attr & FIO_SO_IFDIR){
+					if(!strcmp(files[sel].d_name,"..") || files[sel].d_name[3] == ':')
+						{  up=1; }
+					else{
+						size_t plen = strlen(path);
+						if (plen < MAXPATH - 1) {
+							snprintf(path + plen, MAXPATH - plen, "%s", files[sel].d_name);
+						}
+						getDirNoExt(path);					
+						sel=0;
+						while (get_pad()) pgWaitV();	
+					}
+				}else{
+							snprintf(out, MAXPATH, "%s%s", path, files[sel].d_name);
+							//strcpy(LastPath,path);
+							retval= 1;
+							break;
 				}
-			}else{
-						strcpy(out, path);
-						strcat(out, files[sel].d_name);
-						//strcpy(LastPath,path);
-						retval= 1;
-						break;
-			 }
-			}		
+			}
+		}
         else if(new_pad & os9x_btn_negative_code)   { if (can_exit) {retval= 0;break;} }
         else if(new_pad & PSP_CTRL_TRIANGLE){ up=1;os9x_beep1();}
         else if(new_pad & PSP_CTRL_UP)      { sel--;os9x_beep1();}
         else if(new_pad & PSP_CTRL_DOWN)    { sel++;os9x_beep1();}
         else if(new_pad & PSP_CTRL_LEFT)    { sel-=10;if (sel<0) sel=0;os9x_beep1();}
-        else if(new_pad & PSP_CTRL_RIGHT)   { sel+=10;if(sel >= nfiles) sel=nfiles-1;os9x_beep1();}
+        else if(new_pad & PSP_CTRL_RIGHT)   { sel+=10;if(nfiles>0 && sel >= nfiles) sel=nfiles-1;else if(nfiles<=0) sel=0;os9x_beep1();}
         else if(new_pad & PSP_CTRL_LTRIGGER) {
         	if (new_pad & PSP_CTRL_RTRIGGER) {
         		if (inputBox(s9xTYL_msg[ASK_EXIT])) {
@@ -804,25 +844,28 @@ int getNoExtFilePath(char *out,int can_exit) {
 		if(up){
 			if(path[5]){
 				p=strrchr(path,'/');
-				*p=0;
-				p=strrchr(path,'/');
-				p++;
-				strcpy(oldDir,p);
-				strcat(oldDir,"/");
-				*p=0;
-				getDirNoExt(path);
-				
-				sel=0;
-				for(i=0; i<nfiles; i++) {
-					if(!strcmp(oldDir, files[i].d_name)) {
-						sel=i;
-						top=sel-3;
-						break;
+				if (p) {
+					*p=0;
+					p=strrchr(path,'/');
+					if (p) {
+						p++;
+						snprintf(oldDir, sizeof(oldDir), "%s/", p);
+						*p=0;
+						getDirNoExt(path);
+						
+						sel=0;
+						for(i=0; i<nfiles; i++) {
+							if(!strcmp(oldDir, files[i].d_name)) {
+								sel=i;
+								top=sel-3;
+								break;
+							}
+						}
 					}
 				}
-			} else if (files[0].d_name[3] == ':') {
-				strcpy(oldDir, path);
-				strcpy(path, files[0].d_name);
+			} else if (nfiles > 0 && files[0].d_name[3] == ':') {
+				snprintf(oldDir, sizeof(oldDir), "%s", path);
+				snprintf(path, sizeof(path), "%s", files[0].d_name);
 				getDirNoExt(path);
 				sel = top = 0;
 			}
@@ -831,12 +874,7 @@ int getNoExtFilePath(char *out,int can_exit) {
 		
 		
 		
-		if(top > nfiles-rows)	top=nfiles-rows;
-		if(top < 0)				top=0;
-		if(sel >= nfiles)		sel=0;
-		if(sel < 0)				sel=nfiles-1;
-		if(sel >= top+rows)		top=sel-rows+1;
-		if(sel < top)			top=sel;
+		filer_clamp_selection(&sel, &top, nfiles, rows);
 		
         if(bMsg) {
           mh_print(1,0,FilerMsg,TITLE_COL);
@@ -846,13 +884,13 @@ int getNoExtFilePath(char *out,int can_exit) {
         }
 
 	if (can_exit)
-		sprintf(tmp,
+		snprintf(tmp, sizeof(tmp),
 			s9xTYL_msg[FILER_STATUS_CANEXIT2], os9x_btn_positive_str, os9x_btn_negative_str,
-			files[0].d_name[3] == ':' ? files[0].d_name : s9xTYL_msg[FILER_STATUS_PARDIR]);
+			(nfiles > 0 && files[0].d_name[3] == ':') ? files[0].d_name : s9xTYL_msg[FILER_STATUS_PARDIR]);
 	else
-		sprintf(tmp,
+		snprintf(tmp, sizeof(tmp),
 			s9xTYL_msg[FILER_STATUS_NOEXIT2], os9x_btn_positive_str,
-			files[0].d_name[3] == ':' ? files[0].d_name : s9xTYL_msg[FILER_STATUS_PARDIR]);
+			(nfiles > 0 && files[0].d_name[3] == ':') ? files[0].d_name : s9xTYL_msg[FILER_STATUS_PARDIR]);
         mh_print(8, 260, tmp, INFOBAR_COL);
 
 		// スクロールバー
@@ -871,7 +909,7 @@ int getNoExtFilePath(char *out,int can_exit) {
 			if(top+i >= nfiles) break;
 			if(top+i == sel) color = SEL_COL;
 			else			 color = FILE_COL;
-			if (files[top+i].d_stat.st_attr==TYPE_DIR){
+			if (files[top+i].d_stat.st_attr & FIO_SO_IFDIR){
 				if (color==SEL_COL) color=SELDIR_COL;
 				else color = DIR_COL;
 			}
@@ -895,8 +933,8 @@ int getNoExtFilePath(char *out,int can_exit) {
 
 int filer_init(const char *msg, const char *path)
 {
-    strcpy(FilerMsg,msg);            
-    strcpy(LastPath,path);
+    snprintf(FilerMsg, sizeof(FilerMsg), "%s", msg ? msg : "");
+    snprintf(LastPath, sizeof(LastPath), "%s", path ? path : "");
     memset(files,0,sizeof(files));
     return 1;
 }
