@@ -588,6 +588,37 @@ static bool test_imageio_bmp_rejects_invalid_dimensions_and_bpp() {
     return bmp_header_valid(&bi) != 0;
 }
 
+// --- T34: psp/img_jpeg.c row indexing and grayscale/RGB scanline copy ---
+namespace img_jpeg_sut {
+typedef unsigned short u16;
+#include "img_jpeg_sut.inc"
+} // namespace img_jpeg_sut
+
+static bool test_jpeg_row_index_starts_at_zero_no_shift() {
+    using namespace img_jpeg_sut;
+    if (jpeg_decode_row_index(0, 10) != 0) return false;
+    if (jpeg_decode_row_index(9, 10) != 9) return false;
+    if (jpeg_decode_row_index(10, 10) != -1) return false;
+    return jpeg_decode_row_index(0, 0) == -1;
+}
+
+static bool test_jpeg_copy_scanline_grayscale_no_oob() {
+    using namespace img_jpeg_sut;
+    // Exactly 3 grayscale samples with no padding past index 2.
+    unsigned char gray[3] = { 0x00, 0x80, 0xF8 };
+    u16 dst[3] = { 0xFFFF, 0xFFFF, 0xFFFF };
+    jpeg_copy_scanline_rgb555(dst, 3, gray, 3, 1);
+    u16 mid = static_cast<u16>((16 << 10) | (16 << 5) | 16);
+    u16 hi = static_cast<u16>((31 << 10) | (31 << 5) | 31);
+    if (dst[0] != 0 || dst[1] != mid || dst[2] != hi) return false;
+
+    // Also verify RGB 3-component packing.
+    unsigned char rgb[3] = { 0xF8, 0x40, 0x80 }; // R=31, G=8, B=16
+    u16 dst_rgb[1] = { 0 };
+    jpeg_copy_scanline_rgb555(dst_rgb, 1, rgb, 1, 3);
+    return dst_rgb[0] == static_cast<u16>((16 << 10) | (8 << 5) | 31);
+}
+
 int main() {
     RUN_TEST(test_loadfname_without_extension_does_not_crash);
     RUN_TEST(test_getstate_closes_only_when_open_succeeds);
@@ -608,6 +639,8 @@ int main() {
     RUN_TEST(test_decrypt_long_key_truncates_at_32);
     RUN_TEST(test_imageio_bmp_clamps_biclrused_1000);
     RUN_TEST(test_imageio_bmp_rejects_invalid_dimensions_and_bpp);
+    RUN_TEST(test_jpeg_row_index_starts_at_zero_no_shift);
+    RUN_TEST(test_jpeg_copy_scanline_grayscale_no_oob);
     std::printf("Total: %d passed, %d failed\n", g_tests_run - g_tests_failed, g_tests_failed);
     return g_tests_failed ? 1 : 0;
 }

@@ -1028,9 +1028,11 @@ T41 → T42 → T43 → T44 → T45
 
 **Done when**:
 
-- [ ] `write_JPEG_file` destrói `cinfo` em falha de `fopen`
-- [ ] `read_JPEG_file` lê linha `0..height-1` sem shift, suporta grayscale (`output_components == 1`) sem leitura OOB e não aborta processo em JPEG inválido
-- [ ] Teste unitário de lógica de mapeamento de linha/componentes em `tests/test_psp_ui_regressions.cpp` (2 novos testes passam)
+- [x] `write_JPEG_file` destrói `cinfo` em falha de `fopen` (abre `fopen` antes de `jpeg_create_compress`, evitando vazamento)
+- [x] `read_JPEG_file` lê linha `0..height-1` sem shift, suporta grayscale (`output_components == 1`) sem leitura OOB e não aborta processo em JPEG inválido
+- [x] Teste unitário de lógica de mapeamento de linha/componentes em `tests/test_psp_ui_regressions.cpp` (2 novos testes passam)
+
+**Status**: Done (verificado: `tests/run_host_tests.py` 57 passed, 0 failed; `psp/img_jpeg.o` compilado em `pspdev/pspdev:latest` sem erros nem warnings)
 
 **Tests**: unit
 **Gate**: Quick
