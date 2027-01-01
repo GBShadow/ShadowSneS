@@ -236,6 +236,10 @@ def generate_extracted_headers(out_dir: Path) -> None:
     fix_budget = extract_c_function(gfx_psp_fix_src, r"static\s+inline\s+int\s+psp_obj_vertex_budget\s*\([^)]*\)\s*\{")
     (out_dir / "gfx_psp_fix_sut.inc").write_text(fix_budget + "\n", encoding="utf-8")
 
+    tile_src = (ROOT / "tile_psp.cpp").read_text(encoding="utf-8", errors="replace")
+    tile_store = extract_c_function(tile_src, r"static\s+inline\s+int\s+tile_cache_store_is_blank\s*\([^)]*\)\s*\{")
+    (out_dir / "tile_psp_sut.inc").write_text(tile_store + "\n", encoding="utf-8")
+
 
 def build_unzip_objects(out_dir: Path) -> list[str]:
     """Compile real unzip.c and minimal zlib objects for host testing."""

@@ -713,6 +713,29 @@ static bool test_gfx_psp_fix_obj_vertex_budget_includes_clipcount() {
     return psp_obj_vertex_budget(0, 4) == 0 && psp_obj_vertex_budget(8, 2) == 4;
 }
 
+// --- T39: tile_psp.cpp BLANK_TILE precedence and NULL cache entry guard ---
+namespace tile_psp_sut {
+typedef unsigned short u16;
+static constexpr u16 BLANK_TILE = 2;
+struct tile_cache_t { u16 tile_type; };
+#include "tile_psp_sut.inc"
+} // namespace tile_psp_sut
+
+static bool test_tile_psp_stores_blank_tile_value_2() {
+    using namespace tile_psp_sut;
+    tile_cache_t entry = { 0 };
+    if (!tile_cache_store_is_blank(&entry, BLANK_TILE)) return false;
+    if (entry.tile_type != BLANK_TILE) return false;
+    // Subsequent cache hit must recognize tile_type == BLANK_TILE (2).
+    if (tile_cache_store_is_blank(&entry, 1)) return false;
+    return entry.tile_type == 1;
+}
+
+static bool test_tile_psp_null_cache_ptr_safe() {
+    using namespace tile_psp_sut;
+    return tile_cache_store_is_blank(nullptr, 1) != 0;
+}
+
 int main() {
     RUN_TEST(test_loadfname_without_extension_does_not_crash);
     RUN_TEST(test_getstate_closes_only_when_open_succeeds);
@@ -741,6 +764,8 @@ int main() {
     RUN_TEST(test_gfx_psp_vram_wrap_stays_in_0x8000_u16);
     RUN_TEST(test_gfx_psp_vram_wrap_handles_large_scbase_and_line_clamp);
     RUN_TEST(test_gfx_psp_fix_obj_vertex_budget_includes_clipcount);
+    RUN_TEST(test_tile_psp_stores_blank_tile_value_2);
+    RUN_TEST(test_tile_psp_null_cache_ptr_safe);
     std::printf("Total: %d passed, %d failed\n", g_tests_run - g_tests_failed, g_tests_failed);
     return g_tests_failed ? 1 : 0;
 }

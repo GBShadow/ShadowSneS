@@ -1169,9 +1169,11 @@ T41 → T42 → T43 → T44 → T45
 
 **Done when**:
 
-- [ ] `cache_ptr->tile_type` armazena `2` (`BLANK_TILE`) quando o tile é vazio
-- [ ] `tile_insert_cache(...) == NULL` não é dereferenciado e verificação de vértices usa `>=`
-- [ ] Teste unitário em `tests/test_psp_ui_regressions.cpp` valida cache hit de `BLANK_TILE` e retorno `NULL` (2 novos testes passam)
+- [x] `cache_ptr->tile_type` armazena `2` (`BLANK_TILE`) quando o tile é vazio
+- [x] `tile_insert_cache(...) == NULL` não é dereferenciado e verificação de vértices usa `>=`
+- [x] Teste unitário em `tests/test_psp_ui_regressions.cpp` valida cache hit de `BLANK_TILE` e retorno `NULL` (2 novos testes passam)
+
+**Status**: Done (verificado: `tests/run_host_tests.py` 65 passed, 0 failed; `tile_psp.o` compilado em `pspdev/pspdev:latest` sem erros nem warnings novos)
 
 **Tests**: unit
 **Gate**: Quick

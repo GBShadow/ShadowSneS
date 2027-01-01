@@ -178,6 +178,13 @@ INLINE tile_cache_t *tile_insert_cache(int cache_num,u32 key){
 	}
 	return q;	
 }
+
+static inline int tile_cache_store_is_blank(tile_cache_t *cache_ptr, u16 tile_type)
+{
+	if (!cache_ptr) return 1;
+	cache_ptr->tile_type = tile_type;
+	return (cache_ptr->tile_type == BLANK_TILE);
+}
 // clean used cached tile & recount total
 void tile_clean_cache(int cache_num,int delay){
 	int i;
@@ -620,11 +627,12 @@ void pspDrawTile16 (uint32 Tile, s32 x,s32 y, uint32 StartLine,uint32 LineCount,
   		}
 
   		cache_ptr=tile_insert_cache(current_bitshift,TileKey);
+  		if (!cache_ptr) return;
 		  	  	
   		u=(cache_ptr->text_idx&63)<<3;
   		v=(cache_ptr->text_idx>>6)<<3;
    		pCache = tile_texture[current_bitshift]+(v<<9)+u;
-   		if ((cache_ptr->tile_type=pspConvertTile ((u8*)NO_CPU_CACHE(pCache), TileAddr,col)==BLANK_TILE)) return;
+   		if (tile_cache_store_is_blank(cache_ptr, pspConvertTile ((u8*)NO_CPU_CACHE(pCache), TileAddr,col))) return;
    	
   }else{
     if (cache_ptr->tile_type==BLANK_TILE) return;
@@ -632,7 +640,7 @@ void pspDrawTile16 (uint32 Tile, s32 x,s32 y, uint32 StartLine,uint32 LineCount,
 		v=(cache_ptr->text_idx>>6)<<3;
   }
   
-  if (vertices_ptr[current_bitshift]==vertices_end[current_bitshift]){
+  if (vertices_ptr[current_bitshift]>=vertices_end[current_bitshift]){
   	debug_log("!!ran out of vertices !!");
   	return;
   }
@@ -681,18 +689,19 @@ return;
   		if (tile_cached[current_bitshift]==(TILE_CACHE_SIZE-1)) {debug_log("cache full!!!");return;}  			
   	}
   	cache_ptr=tile_insert_cache(current_bitshift,TileKey);  	
+  	if (!cache_ptr) return;
   	
   	u=(cache_ptr->text_idx&63)<<3;
   	v=(cache_ptr->text_idx>>6)<<3;  	
    	pCache = tile_texture[current_bitshift]+(v<<9)+u;
-   	if ((cache_ptr->tile_type=pspConvertTile ((u8*)NO_CPU_CACHE(pCache), TileAddr,col)==BLANK_TILE)) return;   	
+   	if (tile_cache_store_is_blank(cache_ptr, pspConvertTile ((u8*)NO_CPU_CACHE(pCache), TileAddr,col))) return;   	
   }else{
     if (cache_ptr->tile_type==BLANK_TILE) return;
     u=(cache_ptr->text_idx&63)<<3;
 		v=(cache_ptr->text_idx>>6)<<3;  	
   }
   
-  if (vertices_ptr[current_bitshift]==vertices_end[current_bitshift]){
+  if (vertices_ptr[current_bitshift]>=vertices_end[current_bitshift]){
   	debug_log("!!ran out of vertices !!");
   	return;
   }
@@ -744,11 +753,12 @@ return;
   	}
 
   	cache_ptr=tile_insert_cache(current_bitshift,TileKey);  	
+  	if (!cache_ptr) return;
   	  	
   	u=(cache_ptr->text_idx&63)<<3;
   	v=(cache_ptr->text_idx>>6)<<3;
    	pCache = tile_texture[current_bitshift]+(v<<9)+u;
-   	if ((cache_ptr->tile_type=pspConvertTileHires ((u8*)NO_CPU_CACHE(pCache), TileAddr,col)==BLANK_TILE)) return;
+   	if (tile_cache_store_is_blank(cache_ptr, pspConvertTileHires ((u8*)NO_CPU_CACHE(pCache), TileAddr,col))) return;
    	
   }else{
     if (cache_ptr->tile_type==BLANK_TILE) return;
@@ -756,7 +766,7 @@ return;
 		v=(cache_ptr->text_idx>>6)<<3;
   }
   
-  if (vertices_ptr[current_bitshift]==vertices_end[current_bitshift]){
+  if (vertices_ptr[current_bitshift]>=vertices_end[current_bitshift]){
   	debug_log("!!ran out of vertices !!");
   	return;
   }
@@ -804,18 +814,19 @@ return;
   		if (tile_cached[current_bitshift]==(TILE_CACHE_SIZE-1)) {debug_log("cache full!!!");return;}  			
   	}
   	cache_ptr=tile_insert_cache(current_bitshift,TileKey);  	
+  	if (!cache_ptr) return;
   	
   	u=(cache_ptr->text_idx&63)<<3;
   	v=(cache_ptr->text_idx>>6)<<3;  	
    	pCache = tile_texture[current_bitshift]+(v<<9)+u;
-   	if ((cache_ptr->tile_type=pspConvertTileHires ((u8*)NO_CPU_CACHE(pCache), TileAddr,col)==BLANK_TILE)) return;   	
+   	if (tile_cache_store_is_blank(cache_ptr, pspConvertTileHires ((u8*)NO_CPU_CACHE(pCache), TileAddr,col))) return;   	
   }else{
     if (cache_ptr->tile_type==BLANK_TILE) return;
     u=(cache_ptr->text_idx&63)<<3;
 		v=(cache_ptr->text_idx>>6)<<3;  	
   }
   
-  if (vertices_ptr[current_bitshift]==vertices_end[current_bitshift]){
+  if (vertices_ptr[current_bitshift]>=vertices_end[current_bitshift]){
   	debug_log("!!ran out of vertices !!");
   	return;
   }
@@ -866,18 +877,19 @@ return;
   		if (tile_cached[current_bitshift]==(TILE_CACHE_SIZE-1)) {debug_log("cache full!!!");return;}  			
   	}
   	cache_ptr=tile_insert_cache(current_bitshift,TileKey);  	
+  	if (!cache_ptr) return;
   	
   	u=(cache_ptr->text_idx&63)<<3;
   	v=(cache_ptr->text_idx>>6)<<3;  	
    	pCache = tile_texture[current_bitshift]+(v<<9)+u;
-   	if ((cache_ptr->tile_type=pspConvertTile ((u8*)NO_CPU_CACHE(pCache), TileAddr,col)==BLANK_TILE)) return;   	
+   	if (tile_cache_store_is_blank(cache_ptr, pspConvertTile ((u8*)NO_CPU_CACHE(pCache), TileAddr,col))) return;   	
   }else{
     if (cache_ptr->tile_type==BLANK_TILE) return;
     u=(cache_ptr->text_idx&63)<<3;
 		v=(cache_ptr->text_idx>>6)<<3;  	
   }
   
-  if (_verticesCol_ptr==_verticesCol_end){
+  if (_verticesCol_ptr>=_verticesCol_end){
   	debug_log("!!ran out of vertices !!");
   	return;
   }
@@ -936,18 +948,19 @@ return;
   		if (tile_cached[current_bitshift]==(TILE_CACHE_SIZE-1)) {debug_log("cache full!!!");return;}  			
   	}
   	cache_ptr=tile_insert_cache(current_bitshift,TileKey);  	
+  	if (!cache_ptr) return;
   	
   	u=(cache_ptr->text_idx&63)<<3;
   	v=(cache_ptr->text_idx>>6)<<3;  	
    	pCache = tile_texture[current_bitshift]+(v<<9)+u;
-   	if ((cache_ptr->tile_type=pspConvertTile ((u8*)NO_CPU_CACHE(pCache), TileAddr,col)==BLANK_TILE)) return;   	
+   	if (tile_cache_store_is_blank(cache_ptr, pspConvertTile ((u8*)NO_CPU_CACHE(pCache), TileAddr,col))) return;   	
   }else{
     if (cache_ptr->tile_type==BLANK_TILE) return;
     u=(cache_ptr->text_idx&63)<<3;
 		v=(cache_ptr->text_idx>>6)<<3;  	
   }
   
-  if (vertices_ptr[current_bitshift]==vertices_end[current_bitshift]){
+  if (vertices_ptr[current_bitshift]>=vertices_end[current_bitshift]){
   	debug_log("!!ran out of vertices !!");
   	return;
   }
@@ -1001,11 +1014,12 @@ void pspDrawTile16_me        (uint32 Tile, s32 x,s32 y,                         
   		}
 
   		cache_ptr=tile_insert_cache(current_bitshift,TileKey);
+  		if (!cache_ptr) return;
 		  	  	
   		u=(cache_ptr->text_idx&63)<<3;
   		v=(cache_ptr->text_idx>>6)<<3;
    		pCache = tile_texture[current_bitshift]+(v<<9)+u;
-   		if ((cache_ptr->tile_type=pspConvertTile ((u8*)NO_CPU_CACHE(pCache), TileAddr,col)==BLANK_TILE)) return;
+   		if (tile_cache_store_is_blank(cache_ptr, pspConvertTile ((u8*)NO_CPU_CACHE(pCache), TileAddr,col))) return;
    	
   }else{
     if (cache_ptr->tile_type==BLANK_TILE) return;
@@ -1013,7 +1027,7 @@ void pspDrawTile16_me        (uint32 Tile, s32 x,s32 y,                         
 		v=(cache_ptr->text_idx>>6)<<3;
   }
   
-  if (vertices_ptr[current_bitshift]==vertices_end[current_bitshift]){
+  if (vertices_ptr[current_bitshift]>=vertices_end[current_bitshift]){
   	debug_log("!!ran out of vertices !!");
   	return;
   }
