@@ -85,8 +85,7 @@ CFLAGS += -DNOKERNEL
 # Rules to make libraries
 
 
+EXTRA_CLEAN += $(MEOBJ) $(NETOBJ) $(HOMEHOOKOBJ)
+
 PSPSDK = $(shell psp-config --pspsdk-path)
 include $(PSPSDK)/lib/build.mak
-
-clean:
-OBJS += $(MEOBJ) $(NETOBJ) $(HOMEHOOKOBJ)
