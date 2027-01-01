@@ -351,10 +351,16 @@ static bool test_filer_empty_dir_never_negative_sel() {
     return sel == 4 && top == 0;
 }
 
-// --- T29: psp/menu.c show_batteryinfo, menu_inputName, menu_pick_music_index ---
+// --- T29: psp/menu.c savestate, show_batteryinfo, menu_inputName, menu_pick_music_index ---
 namespace menu_sut {
 static int os9x_timezone = 0;
 static int os9x_daylsavings = 0;
+static int os9x_lowbat = 0;
+static int slot_occupied = 0;
+static int state_slot = 0;
+static int g_inputbox_result = 1;
+static int g_save_calls = 0;
+static std::string g_last_saved_ext;
 static int g_bat_temp = 123;
 static int g_bat_life = 305;
 enum {
@@ -363,16 +369,28 @@ enum {
     MENU_TITLE_GENERIC_BAT = 2,
     MENU_TITLE_GENERIC_BAT_PLG = 3,
     MENU_TITLE_GENERIC_BAT_CHRG = 4,
-    MENU_TITLE_GENERIC_BAT_LOW = 5
+    MENU_TITLE_GENERIC_BAT_LOW = 5,
+    MENU_STATE_WARNING_LOWBAT = 6,
+    MENU_STATE_CONFIRMSAVE = 7,
+    MENU_STATE_ISSAVING = 8
 };
-static const char *s9xTYL_msg[6] = {
+static const char *s9xTYL_msg[9] = {
     " (%dh%02d)",
     " %dC",
     "BAT",
     "[AC]",
     "[C]",
-    "[LOW]"
+    "[LOW]",
+    "lowbat",
+    "confirm",
+    "saving"
 };
+static int inputBox(const char *) { return g_inputbox_result; }
+static void msgBoxLines(const char *, int) {}
+static void os9x_save(const char *ext) {
+    g_save_calls++;
+    g_last_saved_ext = ext ? ext : "";
+}
 static char g_last_bat_info[128] = {};
 static void sceKernelLibcTime(time_t *t) { *t = 123456; }
 static int scePowerIsBatteryExist() { return 1; }
@@ -392,6 +410,37 @@ static const unsigned short map[TOTAL_TBL][2] = {
 };
 #include "menu_sut.inc"
 } // namespace menu_sut
+
+static bool test_menu_savestate_slot_10_uses_zat_and_slots_0_to_9() {
+    using namespace menu_sut;
+    os9x_lowbat = 0;
+    slot_occupied = 0;
+    g_inputbox_result = 1;
+
+    // Slot 10 (autosave) must invoke os9x_save(".zat").
+    state_slot = 10;
+    g_save_calls = 0;
+    g_last_saved_ext.clear();
+    if (savestate() != 1 || g_save_calls != 1 || g_last_saved_ext != ".zat") return false;
+
+    // Slots 0..9 must invoke os9x_save(".za0"..".za9").
+    for (int slot = 0; slot <= 9; slot++) {
+        state_slot = slot;
+        g_save_calls = 0;
+        g_last_saved_ext.clear();
+        char expected[5] = { '.', 'z', 'a', static_cast<char>('0' + slot), '\0' };
+        if (savestate() != 1 || g_save_calls != 1 || g_last_saved_ext != expected) return false;
+    }
+
+    // Declining low-battery prompt aborts without calling os9x_save.
+    os9x_lowbat = 1;
+    g_inputbox_result = 0;
+    state_slot = 10;
+    g_save_calls = 0;
+    if (savestate() != 0 || g_save_calls != 0) return false;
+    os9x_lowbat = 0;
+    return true;
+}
 
 static bool test_menu_show_batteryinfo_en_ja_ch_no_overflow() {
     using namespace menu_sut;
@@ -819,6 +868,7 @@ int main() {
     RUN_TEST(test_psp_save_filename_without_slash_or_dot);
     RUN_TEST(test_filer_sjis_copy_preserves_trail_bytes);
     RUN_TEST(test_filer_empty_dir_never_negative_sel);
+    RUN_TEST(test_menu_savestate_slot_10_uses_zat_and_slots_0_to_9);
     RUN_TEST(test_menu_show_batteryinfo_en_ja_ch_no_overflow);
     RUN_TEST(test_menu_inputname_clamps_to_21_and_big_endian_sjis);
     RUN_TEST(test_menu_pick_music_zero_tracks);

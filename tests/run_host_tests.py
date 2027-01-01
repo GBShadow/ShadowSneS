@@ -181,11 +181,12 @@ def generate_extracted_headers(out_dir: Path) -> None:
     (out_dir / "filer_sut.inc").write_text(sjis_fn + "\n\n" + clamp_fn + "\n", encoding="utf-8")
 
     menu_src = (ROOT / "psp" / "menu.c").read_text(encoding="utf-8", errors="replace")
+    savestate_fn = extract_c_function(menu_src, r"static\s+int\s+savestate\s*\(\s*\)\s*\{")
     bat_fn = extract_c_function(menu_src, r"void\s+show_batteryinfo\s*\(\s*\)\s*\{")
     music_fn = extract_c_function(menu_src, r"static\s+int\s+menu_pick_music_index\s*\([^)]*\)\s*\{")
     menu_osk_fn = extract_c_function(menu_src, r"static\s+void\s+menu_osk_decode_to_sjis_clamped\s*\([^)]*\)\s*\{")
     (out_dir / "menu_sut.inc").write_text(
-        "\n\n".join([bat_fn, music_fn, menu_osk_fn]) + "\n", encoding="utf-8"
+        "\n\n".join([savestate_fn, bat_fn, music_fn, menu_osk_fn]) + "\n", encoding="utf-8"
     )
 
     pg_src = (ROOT / "psp" / "pg.c").read_text(encoding="utf-8", errors="replace")
