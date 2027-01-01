@@ -125,33 +125,64 @@ struct SIAPU_APUExecuting _IAPU_APUExecuting;
 //SIAPU* Uncache_IAPU_p=(SIAPU*)(&APUPack.IAPU);
 //#define IAPU (*Uncache_IAPU_p)
 #endif
+static uint8 KeyOn = 0;
+static uint8 KeyOnPrev = 0;
+#ifdef __psp__
+static uint8 *s_apu_ram = NULL;
+#ifdef ME_SOUND
+static uint8 *s_apu_vars = NULL;
+#else
+static uint8 *s_apu_ramc = NULL;
+#endif
+#endif
+
 ////////////////////////////////////////////////////////////////////////////////////////
 //
 ////////////////////////////////////////////////////////////////////////////////////////
 void S9xDeinitAPU () {
-	/*if ((IAPUuncached.RAM)) {
-		free ((char *) NORMAL_PTR(IAPUuncached.RAM));
-		(IAPUuncached.RAM) = NULL;
-  }
-  if ((IAPUuncached)) {
-		free ((char *) NORMAL_PTR(IAPUuncached));
-		(IAPUuncached) = NULL;
-  }
-  if ((APUuncached)) {
-		free ((char *) NORMAL_PTR(APUuncached));
-		(APUuncached) = NULL;
-  }
-  if ((APURegistersUncached)) {
-		free ((char *) NORMAL_PTR(APURegistersUncached));
-		(APURegistersUncached) = NULL;
-  }
-  
-  if ((apu_cycles_left)) {
-		free ((char *) NORMAL_PTR(apu_cycles_left));
-		(apu_cycles_left) = NULL;
-  }*/
-
-	
+#ifdef __psp__
+	if (s_apu_ram) {
+		free (s_apu_ram);
+		s_apu_ram = NULL;
+	}
+#ifdef ME_SOUND
+	if (s_apu_vars) {
+		free (s_apu_vars);
+		s_apu_vars = NULL;
+	}
+	apu_cycles_left_p = NULL;
+	apu_event2_cpt1_p = NULL;
+	apu_event1_cpt2_p = NULL;
+	apu_event2_cpt2_p = NULL;
+	apu_can_execute_p = NULL;
+	apu_ram_write_cpt1_p = NULL;
+	apu_ram_write_cpt2_p = NULL;
+	apu_event1 = NULL;
+	apu_event2 = NULL;
+	apu_ram_write_log = NULL;
+#else
+	if (s_apu_ramc) {
+		free (s_apu_ramc);
+		s_apu_ramc = NULL;
+	}
+#endif
+	IAPU.RAM = NULL;
+	IAPUuncached.RAM = NULL;
+#else
+	if (IAPUuncached.RAM) {
+		free (IAPUuncached.RAM);
+		IAPUuncached.RAM = NULL;
+	}
+	if (IAPUuncached.ShadowRAM) {
+		free (IAPUuncached.ShadowRAM);
+		IAPUuncached.ShadowRAM = NULL;
+	}
+	if (IAPUuncached.CachedSamples) {
+		free (IAPUuncached.CachedSamples);
+		IAPUuncached.CachedSamples = NULL;
+	}
+	IAPU.RAM = NULL;
+#endif
 }
 
 EXTERN_C uint8 APUROM [64];
@@ -174,6 +205,8 @@ void S9xResetAPU ()
     
     apu_init_after_load=0;    
     //apu_can_execute=0;
+    KeyOn = 0;
+    KeyOnPrev = 0;
         
         
 	memset((IAPUuncached.RAM),0, 0x10000);
@@ -269,8 +302,6 @@ void S9xResetAPU ()
 ////////////////////////////////////////////////////////////////////////////////////////
 void S9xSetAPUDSP (uint8 byte)
 {
-	static uint8 KeyOn;
-	static uint8 KeyOnPrev;
 //WAIT4MIXING()		
   uint8 reg = (IAPU.RAM) [0xf2];	
   int i;
@@ -618,19 +649,19 @@ void S9xSetAPUDSP (uint8 byte)
 			1200, 740, 440, 290, 180, 110, 74, 37
 		};
 		static unsigned long SustainRate [32] = {
-			~0, 38000, 28000, 24000, 19000, 14000, 12000, 9400,
+			~0UL, 38000, 28000, 24000, 19000, 14000, 12000, 9400,
 				7100, 5900, 4700, 3500, 2900, 2400, 1800, 1500,
 				1200, 880, 740, 590, 440, 370, 290, 220,
 				180, 150, 110, 92, 74, 55, 37, 18
 		};
 		static unsigned long IncreaseRate [32] = {
-				~0, 4100, 3100, 2600, 2000, 1500, 1300, 1000,
+				~0UL, 4100, 3100, 2600, 2000, 1500, 1300, 1000,
 					770, 640, 510, 380, 320, 260, 190, 160,
 					130, 96, 80, 64, 48, 40, 32, 24,
 					20, 16, 12, 10, 8, 6, 4, 2
 			};
 			static unsigned long DecreaseRateExp [32] = {
-				~0, 38000, 28000, 24000, 19000, 14000, 12000, 9400,
+				~0UL, 38000, 28000, 24000, 19000, 14000, 12000, 9400,
 					7100, 5900, 4700, 3500, 2900, 2400, 1800, 1500,
 					1200, 880, 740, 590, 440, 370, 290, 220,
 					180, 150, 110, 92, 74, 55, 37, 18
@@ -844,6 +875,11 @@ bool8 S9xInitAPU ()
 
 
 	  apu_ram = (uint8 *) malloc (0x10000 );
+	  if (!apu_ram) {
+		S9xDeinitAPU ();
+		return (FALSE);
+	  }
+	  s_apu_ram = apu_ram;
 	  //malloc(0x10);
 //    apu_vars=(uint8*)malloc(4*10+65536*4*2+65536*2*2);
 
@@ -856,6 +892,11 @@ bool8 S9xInitAPU ()
     //APURegisters = (struct SAPURegisters *)(malloc(sizeof(struct SAPURegisters )));
 #ifdef ME_SOUND
     apu_vars=(uint8*)malloc(4*10+65536*4*2+65536*2);
+    if (!apu_vars) {
+        S9xDeinitAPU ();
+        return (FALSE);
+    }
+    s_apu_vars = apu_vars;
     apu_cycles_left_p=(int*)UNCACHE_PTR(((int)apu_vars)+4*0);
 //    apu_glob_cycles_p=(int*)UNCACHE_PTR(((int)apu_vars)+4*1);
 //    apu_init_after_load_=(int*)UNCACHE_PTR(((int)apu_vars)+4*2);
@@ -906,6 +947,11 @@ bool8 S9xInitAPU ()
 #else
     IAPUuncached.RAM = (uint8*)UNCACHE_PTR(apu_ram);        
  	apu_ramc = (uint8 *) malloc (0x10000 );
+	if (!apu_ramc) {
+		S9xDeinitAPU ();
+		return (FALSE);
+	}
+	s_apu_ramc = apu_ramc;
    IAPU.RAM = apu_ramc;
 #endif
 
@@ -913,9 +959,14 @@ bool8 S9xInitAPU ()
     (IAPUuncached.RAM) = (uint8 *) malloc (0x10000);
     (IAPUuncached.ShadowRAM) = (uint8 *) malloc (0x10000);
     (IAPUuncached.CachedSamples) = (uint8 *) malloc (0x40000);
+    if (!(IAPUuncached.RAM) || !(IAPUuncached.ShadowRAM) || !(IAPUuncached.CachedSamples)){
+			S9xDeinitAPU ();
+			return (FALSE);
+    }
+    IAPU.RAM = IAPUuncached.RAM;
 #endif // __psp__
     
-    if (!(IAPUuncached.RAM) /*|| !(IAPUuncached.ShadowRAM) || !(IAPUuncached.CachedSamples)*/){
+    if (!(IAPUuncached.RAM)){
 			S9xDeinitAPU ();
 			return (FALSE);
     }

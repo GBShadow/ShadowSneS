@@ -39,7 +39,7 @@ def extract_c_function(source: str, signature_pattern: str) -> str:
 
 
 def generate_extracted_headers(out_dir: Path) -> None:
-    """Extract production functions from PSP-coupled .c files for real host tests."""
+    """Extract production functions from PSP-coupled .c/.cpp files for real host tests."""
     psp_utils = (ROOT / "psp" / "psp_utils.c").read_text(encoding="utf-8", errors="replace")
     checkdirs_src = extract_c_function(psp_utils, r"static\s+void\s+checkdirs\s*\(\s*\)\s*\{")
     findhacks_src = extract_c_function(
@@ -47,6 +47,21 @@ def generate_extracted_headers(out_dir: Path) -> None:
     )
     (out_dir / "psp_utils_sut.inc").write_text(
         checkdirs_src + "\n\n" + findhacks_src + "\n", encoding="utf-8"
+    )
+
+    apu_src = (ROOT / "apu.cpp").read_text(encoding="utf-8", errors="replace")
+    deinit_apu = extract_c_function(apu_src, r"void\s+S9xDeinitAPU\s*\(\s*\)\s*\{")
+    reset_apu = extract_c_function(apu_src, r"void\s+S9xResetAPU\s*\(\s*\)\s*\{")
+    init_apu = extract_c_function(apu_src, r"bool8\s+S9xInitAPU\s*\(\s*\)\s*\{")
+    (out_dir / "apu_sut.inc").write_text(
+        "static uint8 KeyOn = 0;\nstatic uint8 KeyOnPrev = 0;\n"
+        + deinit_apu
+        + "\n\n"
+        + reset_apu
+        + "\n\n"
+        + init_apu
+        + "\n",
+        encoding="utf-8",
     )
 
 

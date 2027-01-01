@@ -328,11 +328,13 @@ T41 → T42 → T43 → T44 → T45
 
 **Done when**:
 
-- [ ] `apu.o` compila em `pspdev/pspdev:latest` com zero erros de narrowing
-- [ ] `S9xInitAPU` trata falha de `malloc` sem dereferenciar `NULL`
-- [ ] `S9xDeinitAPU` libera buffers alocados e zera ponteiros
-- [ ] `KeyOn`/`KeyOnPrev` resetados em `S9xResetAPU`
-- [ ] Teste unitário de reset/cleanup de APU em `tests/test_io_audio_regressions.cpp` (1 novo teste passa)
+- [x] `apu.o` compila em `pspdev/pspdev:latest` com zero erros de narrowing
+- [x] `S9xInitAPU` trata falha de `malloc` sem dereferenciar `NULL`
+- [x] `S9xDeinitAPU` libera buffers alocados e zera ponteiros
+- [x] `KeyOn`/`KeyOnPrev` resetados em `S9xResetAPU`
+- [x] Teste unitário de reset/cleanup de APU em `tests/test_io_audio_regressions.cpp` (1 novo teste passa)
+
+**Status**: Done (verificado: `tests/run_host_tests.py` 5 passed, 0 failed; `apu.o` compilado em `pspdev/pspdev:latest` padrão e `ME_ACTIVE=1` sem erros nem warnings)
 
 **Tests**: unit
 **Gate**: Quick
