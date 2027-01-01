@@ -28,7 +28,7 @@ public:
   void power();
   void reset();
 
-  unsigned datarom_addr(unsigned addr);
+  unsigned datarom_addr(long long addr);
 
   unsigned data_pointer();
   unsigned data_adjust();

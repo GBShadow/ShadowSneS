@@ -90,10 +90,13 @@ void SPC7110::reset() {
   }
 }
 
-unsigned SPC7110::datarom_addr(unsigned addr) {
-  unsigned size = memory_cartrom_size() - 0x100000;
-  while(addr >= size) addr -= size;
-  return addr + 0x100000;
+unsigned SPC7110::datarom_addr(long long addr) {
+  long long rom_size = (long long)memory_cartrom_size();
+  if(rom_size <= 0x100000) return 0;
+  long long size = rom_size - 0x100000;
+  long long off = addr % size;
+  if(off < 0) off += size;
+  return (unsigned)(off + 0x100000);
 }
 
 unsigned SPC7110::data_pointer()   { return r4811 + (r4812 << 8) + (r4813 << 16); }
@@ -238,11 +241,12 @@ uint8 SPC7110::mmio_read(unsigned addr) {
 
       unsigned addr = data_pointer();
       unsigned adjust = data_adjust();
+      long long adjust_val = (r4818 & 8) ? (long long)(int16)adjust : (long long)adjust;
       if(r4818 & 8) adjust = (int16)adjust;  //16-bit sign extend
 
-      unsigned adjustaddr = addr;
+      long long adjustaddr = (long long)addr;
       if(r4818 & 2) {
-        adjustaddr += adjust;
+        adjustaddr += adjust_val;
         set_data_adjust(adjust + 1);
       }
 
@@ -273,9 +277,10 @@ uint8 SPC7110::mmio_read(unsigned addr) {
 
       unsigned addr = data_pointer();
       unsigned adjust = data_adjust();
+      long long adjust_val = (r4818 & 8) ? (long long)(int16)adjust : (long long)adjust;
       if(r4818 & 8) adjust = (int16)adjust;  //16-bit sign extend
 
-      uint8 data = memory_cartrom_read(datarom_addr(addr + adjust));
+      uint8 data = memory_cartrom_read(datarom_addr((long long)addr + adjust_val));
       if((r4818 & 0x60) == 0x60) {
         if((r4818 & 16) == 0) {
           set_data_pointer(addr + adjust);

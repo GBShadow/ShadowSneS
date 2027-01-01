@@ -498,8 +498,10 @@ T41 → T42 → T43 → T44 → T45
 
 **Done when**:
 
-- [ ] `datarom_addr` nunca entra em loop infinito para `size <= 0` nem para `adjust` negativo
-- [ ] Testes unitários em `tests/test_core_regressions.cpp` cobrem `size == 0`, `size < 0`, e `adjust` negativo (3 novos testes passam)
+- [x] `datarom_addr` nunca entra em loop infinito para `size <= 0` nem para `adjust` negativo
+- [x] Testes unitários em `tests/test_core_regressions.cpp` cobrem `size == 0`, `size < 0`, e `adjust` negativo (3 novos testes passam)
+
+**Status**: Done (verificado: `tests/run_host_tests.py` 19 passed, 0 failed; `spc7110.o` compilado em `pspdev/pspdev:latest` sem erros nem warnings)
 
 **Tests**: unit
 **Gate**: Quick

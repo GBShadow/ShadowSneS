@@ -93,6 +93,12 @@ def generate_extracted_headers(out_dir: Path) -> None:
         c4_wire + "\n\n" + c4_disint + "\n\n" + c4_set + "\n", encoding="utf-8"
     )
 
+    spc7110emu_src = (ROOT / "spc7110emu.cpp").read_text(encoding="utf-8", errors="replace")
+    datarom_fn = extract_c_function(
+        spc7110emu_src, r"unsigned\s+SPC7110::datarom_addr\s*\([^)]*\)\s*\{"
+    )
+    (out_dir / "spc7110emu_sut.inc").write_text(datarom_fn + "\n", encoding="utf-8")
+
 
 def main() -> int:
     ran = 0

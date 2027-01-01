@@ -386,6 +386,42 @@ static bool test_c4_disintegrate_clamps_c4ram() {
     return true;
 }
 
+// --- T15: spc7110emu.cpp datarom_addr underflow / infinite loop ---
+namespace spc7110emu_sut {
+static long long g_rom_size = 0;
+static long long memory_cartrom_size() { return g_rom_size; }
+struct SPC7110 {
+    unsigned datarom_addr(long long addr);
+};
+#include "spc7110emu_sut.inc"
+} // namespace spc7110emu_sut
+
+static bool test_spc7110_datarom_zero_or_small_size() {
+    using namespace spc7110emu_sut;
+    SPC7110 chip;
+    g_rom_size = 0;
+    if (chip.datarom_addr(0x1234) != 0) return false;
+    g_rom_size = 0x100000;
+    return chip.datarom_addr(0x1234) == 0;
+}
+
+static bool test_spc7110_datarom_negative_size() {
+    using namespace spc7110emu_sut;
+    SPC7110 chip;
+    g_rom_size = -1024;
+    return chip.datarom_addr(0x10) == 0;
+}
+
+static bool test_spc7110_datarom_negative_and_huge_adjust() {
+    using namespace spc7110emu_sut;
+    SPC7110 chip;
+    g_rom_size = 0x500000; // data area size = 0x400000
+    if (chip.datarom_addr(-1) != 0x100000 + 0x3fffff) return false;
+    if (chip.datarom_addr(-0x400001LL) != 0x100000 + 0x3fffff) return false;
+    if (chip.datarom_addr(0x100000005LL) != 0x100000 + 5) return false;
+    return chip.datarom_addr(0) == 0x100000;
+}
+
 int main() {
     RUN_TEST(test_mainloop_syncs_pcw_when_pcbase_valid);
     RUN_TEST(test_mainloop_guards_null_pcbase);
@@ -398,6 +434,9 @@ int main() {
     RUN_TEST(test_c4_wireframe_terminates_on_all_ff);
     RUN_TEST(test_s9xsetc4_clamps_c4ram_and_guards_null);
     RUN_TEST(test_c4_disintegrate_clamps_c4ram);
+    RUN_TEST(test_spc7110_datarom_zero_or_small_size);
+    RUN_TEST(test_spc7110_datarom_negative_size);
+    RUN_TEST(test_spc7110_datarom_negative_and_huge_adjust);
     std::printf("Total: %d passed, %d failed\n", g_tests_run - g_tests_failed, g_tests_failed);
     return g_tests_failed ? 1 : 0;
 }
