@@ -665,9 +665,11 @@ T41 → T42 → T43 → T44 → T45
 
 **Done when**:
 
-- [ ] Zero leituras/escritas além de `SPC_RAM[65536]` quando `echo_base >= 0xFFFE` ou `DSPregs[0x5D] >= 0xFC`
-- [ ] `cppcheck` reporta `0` ocorrências de `shiftNegativeLHS` em `psp/openspc++/dsp.cpp`
-- [ ] Testes unitários em `tests/test_io_audio_regressions.cpp` cobrem wrap em `0xFFFE` e `mem_ptr` em `0xFFFF` (2 novos testes passam)
+- [x] Zero leituras/escritas além de `SPC_RAM[65536]` quando `echo_base >= 0xFFFE` ou `DSPregs[0x5D] >= 0xFC`
+- [x] `cppcheck` reporta `0` ocorrências de `shiftNegativeLHS` em `psp/openspc++/dsp.cpp`
+- [x] Testes unitários em `tests/test_io_audio_regressions.cpp` cobrem wrap em `0xFFFE` e `mem_ptr` em `0xFFFF` (2 novos testes passam)
+
+**Status**: Done (verificado: `tests/run_host_tests.py` 30 passed, 0 failed; `cppcheck` 0 ocorrências em `dsp.cpp`; `psp/openspc++/dsp.o` compilado em `pspdev/pspdev:latest` sem erros nem warnings)
 
 **Tests**: unit
 **Gate**: Static

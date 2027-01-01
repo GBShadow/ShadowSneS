@@ -385,6 +385,38 @@ static bool test_soundux_mixsamples_clamps_and_evens_count() {
     return out[7] == 0 && out[8] == 0xBB;
 }
 
+// --- T21: psp/openspc++/dsp.cpp SPC_RAM wraparound ---
+namespace openspc_dsp_sut {
+#include "openspc_dsp_sut.inc"
+} // namespace openspc_dsp_sut
+
+static bool test_openspc_dsp_echo_wraps_at_fffe() {
+    using namespace openspc_dsp_sut;
+    unsigned char ram[65536 + 16];
+    std::memset(ram, 0xAA, sizeof(ram));
+    // Write left/right echo pair at echo_base = 0xFFFE: +0,+1 in [0xFFFE..0xFFFF], +2,+3 wrap to [0x0000..0x0001].
+    dsp_write_u16_wrap(ram, 0xFFFE, 0x1234);
+    dsp_write_u16_wrap(ram, 0xFFFE + 2, 0x5678);
+    if (dsp_read_u16_wrap(ram, 0xFFFE) != 0x1234) return false;
+    if (dsp_read_u16_wrap(ram, 0xFFFE + 2) != 0x5678) return false;
+    if (ram[0] != 0x78 || ram[1] != 0x56) return false;
+    for (int i = 65536; i < 65536 + 16; i++) {
+        if (ram[i] != 0xAA) return false;
+    }
+    return true;
+}
+
+static bool test_openspc_dsp_mem_ptr_wraps_at_ffff() {
+    using namespace openspc_dsp_sut;
+    unsigned char ram[65536 + 16];
+    std::memset(ram, 0xAA, sizeof(ram));
+    ram[0xFFFF] = 0xEF;
+    ram[0x0000] = 0xBE;
+    // src_dir entry or unaligned echo read starting at 0xFFFF must wrap to 0x0000, never reading ram[65536].
+    unsigned short val = dsp_read_u16_wrap(ram, 0xFFFF);
+    return val == 0xBEEF;
+}
+
 int main() {
     RUN_TEST(test_apu_init_reset_deinit_lifecycle);
     RUN_TEST(test_apu_execute2_terminates_when_cycles_stalled);
@@ -392,6 +424,8 @@ int main() {
     RUN_TEST(test_soundux_brr_dir_wraps_within_ram);
     RUN_TEST(test_soundux_echo_ptr_negative_normalized);
     RUN_TEST(test_soundux_mixsamples_clamps_and_evens_count);
+    RUN_TEST(test_openspc_dsp_echo_wraps_at_fffe);
+    RUN_TEST(test_openspc_dsp_mem_ptr_wraps_at_ffff);
     std::printf("Total: %d passed, %d failed\n", g_tests_run - g_tests_failed, g_tests_failed);
     return g_tests_failed ? 1 : 0;
 }

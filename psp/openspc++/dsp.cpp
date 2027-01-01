@@ -322,6 +322,18 @@ dsp::AdvanceEnvelope (int v)
 
 /**** Shared functions (for internal library use only) ****/
 
+static inline unsigned short dsp_read_u16_wrap(const unsigned char *ram, unsigned int addr)
+{
+	return (unsigned short)((unsigned int)ram[addr & 0xFFFF] |
+							((unsigned int)ram[(addr + 1) & 0xFFFF] << 8));
+}
+
+static inline void dsp_write_u16_wrap(unsigned char *ram, unsigned int addr, unsigned short val)
+{
+	ram[addr & 0xFFFF] = (unsigned char)(val & 0xFF);
+	ram[(addr + 1) & 0xFFFF] = (unsigned char)((val >> 8) & 0xFF);
+}
+
 void
 dsp::update (short *sound_ptr)
 {
@@ -331,8 +343,6 @@ dsp::update (short *sound_ptr)
 #endif
 	signed long outx;			/* explicit type because it matters */
 	struct voice_state *vp;
-	struct src_dir *sd =
-		(struct src_dir *) &SPC_RAM[(int) DSPregs[0x5D] << 8];
 
 	/*
 	 * Check for reset 
@@ -380,8 +390,10 @@ dsp::update (short *sound_ptr)
 			keys |= m;
 			keyed_on |= m;
 			vl = DSPregs[(v << 4) + 4];
-			vp->samp_id = *(unsigned long *) &sd[vl];
-			vp->mem_ptr = LEtoME16(sd[vl].vptr);
+			unsigned int sd_addr = (((unsigned int) DSPregs[0x5D] << 8) + ((unsigned int) vl << 2)) & 0xFFFF;
+			vp->samp_id = (unsigned long) dsp_read_u16_wrap (SPC_RAM, sd_addr) |
+						  ((unsigned long) dsp_read_u16_wrap (SPC_RAM, sd_addr + 2) << 16);
+			vp->mem_ptr = dsp_read_u16_wrap (SPC_RAM, sd_addr);
 #ifdef DBG_KEY
 			fprintf (stderr, "Keying on voice %d, samp=0x%04X\n", v,
 					 vp->mem_ptr);
@@ -476,7 +488,8 @@ dsp::update (short *sound_ptr)
 					DSPregs[0x7C] |= m;
 					if (vp->end & 2)
 					{
-						vp->mem_ptr = LEtoME16 (sd[DSPregs[V + 4]].lptr);
+						unsigned int sd_addr = (((unsigned int) DSPregs[0x5D] << 8) + ((unsigned int) DSPregs[V + 4] << 2)) & 0xFFFF;
+						vp->mem_ptr = dsp_read_u16_wrap (SPC_RAM, sd_addr + 2);
 					}
 					else
 					{
@@ -496,7 +509,8 @@ dsp::update (short *sound_ptr)
 					}
 				}
 				vp->header_cnt = 8;
-				vl = (unsigned char) SPC_RAM[vp->mem_ptr++];
+				vl = (unsigned char) SPC_RAM[vp->mem_ptr & 0xFFFF];
+				vp->mem_ptr = (vp->mem_ptr + 1) & 0xFFFF;
 				vp->range = vl >> 4;
 				vp->end = vl & 3;
 				vp->filter = (vl & 12) >> 2;
@@ -509,7 +523,7 @@ dsp::update (short *sound_ptr)
 			if (vp->half == 0)
 			{
 				vp->half = 1;
-				outx = ((signed char) SPC_RAM[vp->mem_ptr]) >> 4;
+				outx = ((signed char) SPC_RAM[vp->mem_ptr & 0xFFFF]) >> 4;
 			}
 			else
 			{
@@ -517,7 +531,8 @@ dsp::update (short *sound_ptr)
 				/*
 				 * Funkiness to get 4-bit signed to carry through 
 				 */
-				outx = (signed char) (SPC_RAM[vp->mem_ptr++] << 4);
+				outx = (signed char) ((unsigned int) SPC_RAM[vp->mem_ptr & 0xFFFF] << 4);
+				vp->mem_ptr = (vp->mem_ptr + 1) & 0xFFFF;
 				outx >>= 4;
 				vp->header_cnt--;
 			}
@@ -535,7 +550,7 @@ dsp::update (short *sound_ptr)
 			 * the output will be shifted back again at the end. 
 			 */
 			if (vp->range <= 0xC)
-				outx = (outx << vp->range) >> 1;
+				outx = ((signed long) ((unsigned long) outx << vp->range)) >> 1;
 			else
 			{
 				outx &= ~0x7FF;
@@ -563,7 +578,7 @@ dsp::update (short *sound_ptr)
 				break;
 			case 3:
 				outx += vp->smp1;
-				outx += (-(vp->smp1 + (vp->smp1 << 2) + (vp->smp1 << 3))) >> 7;
+				outx += (-(vp->smp1 + (int) ((unsigned int) vp->smp1 << 2) + (int) ((unsigned int) vp->smp1 << 3))) >> 7;
 				outx -= vp->smp2 >> 1;
 				outx += (vp->smp2 + (vp->smp2 >> 1)) >> 4;
 				break;
@@ -577,7 +592,7 @@ dsp::update (short *sound_ptr)
 					 (unsigned short) outx);
 #endif
 			vp->smp2 = (signed short) vp->smp1;
-			vp->smp1 = vp->sampbuf[vp->sampptr] = (signed short) (outx << 1);
+			vp->smp1 = vp->sampbuf[vp->sampptr] = (signed short) ((unsigned long) outx << 1);
 #ifdef DBG_BRR
 			fprintf (stderr, "V%d: final output: %04X\n", v,
 					 vp->sampbuf[vp->sampptr]);
@@ -666,9 +681,9 @@ dsp::update (short *sound_ptr)
 #endif
 	echo_base = ((DSPregs[0x6D] << 8) + echo_ptr) & 0xFFFF;
 	FIRlbuf[FIRptr] = (signed short)
-	 LEtoME16 (*(unsigned short *) &SPC_RAM[echo_base]);
+	 dsp_read_u16_wrap (SPC_RAM, (unsigned int) echo_base);
 	FIRrbuf[FIRptr] = (signed short)
-	 LEtoME16 (*(unsigned short *) &SPC_RAM[echo_base + sizeof (short)]);
+	 dsp_read_u16_wrap (SPC_RAM, (unsigned int) echo_base + 2);
 
 	/*
 	 * Now, evaluate the FIR filter, and add the results into the
@@ -725,10 +740,8 @@ dsp::update (short *sound_ptr)
 		fprintf (stderr, "Echo: Writing %04X,%04X at location %04X\n",
 				 (unsigned short) echol, (unsigned short) echor, echo_base);
 #endif
-		*(unsigned short *) &SPC_RAM[echo_base] =
-		 MEtoLE16 ((unsigned short)echol);
-		*(unsigned short *) &SPC_RAM[echo_base + sizeof (short)] =
-		 MEtoLE16 ((unsigned short)echor);
+		dsp_write_u16_wrap (SPC_RAM, (unsigned int) echo_base, (unsigned short) echol);
+		dsp_write_u16_wrap (SPC_RAM, (unsigned int) echo_base + 2, (unsigned short) echor);
 	}
 	echo_ptr += 2 * sizeof (short);
 	if (echo_ptr >= ((DSPregs[0x7D] & 0xF) << 11))
