@@ -833,9 +833,11 @@ T41 → T42 → T43 → T44 → T45
 
 **Done when**:
 
-- [ ] `psp/psp.o` compila em `pspdev/pspdev:latest` sem erro de heap macro nem `SceKernelTimeval`
-- [ ] `me_MixSound`, `ThreadSound`, exit com bateria baixa e `GeCallback` corrigidos conforme spec
-- [ ] Testes unitários em `tests/test_psp_ui_regressions.cpp` validam `scroll_message_input` (>31 chars e ASCII) e `S9xGetSaveFilename` sem `/` ou `.` (3 novos testes passam)
+- [x] `psp/psp.o` compila em `pspdev/pspdev:latest` sem erro de heap macro nem `SceKernelTimeval`
+- [x] `me_MixSound`, `ThreadSound`, exit com bateria baixa e `GeCallback` corrigidos conforme spec
+- [x] Testes unitários em `tests/test_psp_ui_regressions.cpp` validam `scroll_message_input` (>31 chars e ASCII) e `S9xGetSaveFilename` sem `/` ou `.` (3 novos testes passam)
+
+**Status**: Done (verificado: `tests/run_host_tests.py` 43 passed, 0 failed; `psp/psp.o` compilado em `pspdev/pspdev:latest` padrão e `ME_ACTIVE=1` sem erros)
 
 **Tests**: unit
 **Gate**: Quick

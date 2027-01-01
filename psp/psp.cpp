@@ -139,7 +139,7 @@ PSP_MAIN_THREAD_STACK_SIZE_KB(256); /* smaller stack for kernel thread */
 //12000 ok
 //14000x
 //28000x
-PSP_HEAP_SIZE_MAX();
+PSP_HEAP_THRESHOLD_SIZE_KB(4096);
 
 #ifdef PROFILE
 profile_t profile_data;
@@ -197,10 +197,10 @@ u16 *clut256;
 int swap_buf;
 
 
-static struct timeval next1 = { 0, 0 };
-static struct timeval next1_autofs = { 0, 0 };
+static SceKernelTimeval next1 = { 0, 0 };
+static SceKernelTimeval next1_autofs = { 0, 0 };
 
-static struct timeval os9x_autosavetimer_tv = {0,0};
+static SceKernelTimeval os9x_autosavetimer_tv = {0,0};
 
 int os9x_load(const char *ext);
 int os9x_remove(const char *ext);
@@ -327,7 +327,7 @@ int in_emu;
 
 /*******************************/
 
-static struct timeval	s_tvStart;
+static SceKernelTimeval	s_tvStart;
 static int				s_iFrame,s_iFrameAuto,s_iFrameReal;
 int				s_TotalFrame;
 
@@ -368,7 +368,9 @@ static uint8 __attribute__((aligned(64))) 	GFX_ZBuffer[SNES_WIDTH * SNES_HEIGHT_
 static uint8 __attribute__((aligned(64))) 	GFX_SubZBuffer[SNES_WIDTH * SNES_HEIGHT_EXTENDED * 2];
 
 
+#ifndef timercmp
 #define timercmp(a, b, CMP)	(((a)->tv_sec == (b)->tv_sec) ? ((a)->tv_usec CMP (b)->tv_usec) : ((a)->tv_sec CMP (b)->tv_sec))
+#endif
 
 extern "C"{
 
@@ -382,13 +384,12 @@ static void ErrorExit(const char *msg)
 {
 	FILE* f;
 	char tmp_str[256];
-	sprintf(tmp_str,"%s/erorr.txt",LaunchDir);
+	snprintf(tmp_str,sizeof(tmp_str),"%s/erorr.txt",LaunchDir);
 	f = fopen(tmp_str,"wb");
-	if (!f){
-		//("cannot save settings");
+	if (f) {
+		if (msg) fwrite(msg,1,strlen(msg),f);
+		fclose(f);
 	}
-	fwrite(msg,1,strlen(msg),f);
-	fclose(f);
     sceKernelExitGame();
 }
 ////////////////////////////////////////////////////////////////////////////////////////
@@ -868,7 +869,9 @@ static int me_MixSound(me_sound_t *p){
 	memcpy(&APUPack,(void*)UNCACHE_PTR(&APUPack),sizeof(struct SAPUPACK));
 	memcpy(&SoundData,(void*)UNCACHE_PTR(&SoundData),sizeof(SSoundData));
 	memcpy((void*)NORMAL_PTR(IAPU.RAM),(void*)UNCACHE_PTR(IAPU.RAM),0x10000);
-	int apuenabled = (*(p->os9x_apuenabled_ptr)==2)&&(!(*(p->os9x_paused_ptr)));
+	volatile int *apuenabled_ptr = (volatile int *)p->os9x_apuenabled_ptr;
+	volatile int *paused_ptr = (volatile int *)p->os9x_paused_ptr;
+	int apuenabled = (*apuenabled_ptr==2)&&(!(*paused_ptr));
 	APUPack.apu_event1_cpt1_me=apu_event1_cpt1;
 	APUPack.apu_ram_write_cpt1_me=apu_ram_write_cpt1;
 		if(me_resumeing)
@@ -900,6 +903,7 @@ static int me_MixSound(me_sound_t *p){
 		if (p->exit) break;
 		me_GFX_Execute();
 
+		apuenabled = (*apuenabled_ptr==2)&&(!(*paused_ptr));
 		if (p->mixsample_flag) {
 			int next_buffer_idx = p->buffer_idx + 1;
 			//p->buffer_idx++;
@@ -941,8 +945,8 @@ static int me_MixSound(me_sound_t *p){
 				}
 			} else { // paused or apu not enabled
 				//sprintf(me_debug_str,"a%d,p%d\n",*(p->os9x_apuenabled_ptr),*(p->os9x_paused_ptr));
-				register int i,j;
-				for (i=0;i<1024*1024;i++) j=j+1;
+				volatile int j = 0;
+				for (int k = 0; k < 1024 * 1024; k++) j = j + 1;
 			}
 
 			p->buffer_idx = next_buffer_idx;
@@ -1047,8 +1051,8 @@ static int me_MixSound(me_sound_t *p){
 				}
 			} else { // paused or apu not enabled
 				//sprintf(me_debug_str,"a%d,p%d\n",*(p->os9x_apuenabled_ptr),*(p->os9x_paused_ptr));
-				register int i,j;
-				for (i=0;i<1024*1024;i++) j=j+1;
+				volatile int j = 0;
+				for (int k = 0; k < 1024 * 1024; k++) j = j + 1;
 			}
 
 			p->buffer_idx = next_buffer_idx;
@@ -1348,7 +1352,7 @@ static int S9xProcessSound (SceSize ,void *) {
 	IAPU.RAM=apu_ram_save;
 	memcpy(IAPU.RAM,IAPUuncached.RAM,0x10000);
 
-	memcpy(&APUPack.APU,&APUuncached,sizeof(struct SAPU));
+	memmove(&APUPack.APU,&APUuncached,sizeof(struct SAPU));
 #endif
 	//do it each time since it's updatable from menu
 	for (i = 0; i < 256; i++) S9xAPUCycles [i] = (int)S9xAPUCycleLengths [i] * (int)(IAPU.OneCycle) *os9x_apu_ratio / 256;
@@ -1362,9 +1366,10 @@ static int S9xProcessSound (SceSize ,void *) {
 	//sceKernelDcacheWritebackInvalidateAll();
 	me_StartSound();
 	me_sound_t *p=(me_sound_t *)((int)(&me_sound_data)|0x40000000);
+	volatile bool8 *thread_sound_ptr = &Settings.ThreadSound;
 	//sceKernelDelayThread(1000);
 	do {
-		if (!Settings.ThreadSound) break;
+		if (!*thread_sound_ptr) break;
 		//play buffer
 		i=p->buffer_idx;
 		p->mixsample_flag=1;
@@ -1377,7 +1382,7 @@ static int S9xProcessSound (SceSize ,void *) {
 			//sceAudioOutputPannedBlocking( (so->sound_fd), MAXVOLUME, MAXVOLUME, (char*)((int)SoundBuffer[i]|0x00000000));
 			sceKernelDelayThread(200*1000);//200ms wait
 		}
-	} while (Settings.ThreadSound);
+	} while (*thread_sound_ptr);
 	p->exit=1;
 	WaitME(me_data);
 	memcpy(&APUPack,(void*)UNCACHE_PTR(&APUPack),sizeof(struct SAPUPACK));
@@ -1385,6 +1390,7 @@ static int S9xProcessSound (SceSize ,void *) {
 	memcpy((void*)NORMAL_PTR(IAPU.RAM),(void*)UNCACHE_PTR(IAPU.RAM),0x10000);
 
 #else
+	volatile bool8 *thread_sound_ptr = &Settings.ThreadSound;
 	do {
 		int i;
 		u32 *src,*dst;
@@ -1458,7 +1464,7 @@ static int S9xProcessSound (SceSize ,void *) {
   	//sceAudioOutputPannedBlocking( (so->sound_fd), MAXVOLUME, MAXVOLUME, (char*)SoundBuffer[i]);
   	//current_SoundBuffer^=1;
 
-  } while (Settings.ThreadSound);
+  } while (*thread_sound_ptr);
 
 
 
@@ -1479,7 +1485,7 @@ static int S9xProcessSound (SceSize ,void *) {
 
 
 	//*((int*)(APUPack.APU.OutPorts))=*((int*)(APUPack.APU.OutPorts));//to avoid losing OutPorts value
-	memcpy(&APUuncached,&APUPack.APU,sizeof(struct SAPU));
+	memmove(&APUuncached,&APUPack.APU,sizeof(struct SAPU));
 	//	debug_log( "thread end");
 #endif
   return (0);
@@ -1624,7 +1630,7 @@ uint32 S9xReadJoypad( int which1 ) {
 void S9xSyncSpeed()
 {
 	static int waited=1;
-	struct timeval now;
+	SceKernelTimeval now;
 
 	s_TotalFrame++;
 
@@ -1749,18 +1755,32 @@ const char *S9xGetFilename( const char *e )
 //
 ////////////////////////////////////////////////////////////////////////////////////////
 const char *S9xGetSaveFilename( const char *e ) {
-	const char *p;
-	const char *src;
 	static char filename[_MAX_PATH + 1];
-	char *dst = filename;
+	const char *base;
+	const char *dot;
+	size_t dir_len, name_len, ext_len;
 
-	src = SaveDir;
-	while(*src) *dst++ = *src++;
-	src = strrchr(Memory.ROMFilename, '/');
-	p = strrchr(src, '.');
-	while(src < p) *dst++ = *src++;
-	src = e;
-	while((*dst++ = *src++)) ;
+	dir_len = strlen(SaveDir);
+	if (dir_len >= sizeof(filename)) dir_len = sizeof(filename) - 1;
+	memcpy(filename, SaveDir, dir_len);
+
+	base = strrchr(Memory.ROMFilename, '/');
+	if (!base) {
+		base = Memory.ROMFilename;
+		if (dir_len > 0 && filename[dir_len - 1] != '/' && dir_len < sizeof(filename) - 1)
+			filename[dir_len++] = '/';
+	}
+	dot = strrchr(base, '.');
+	if (!dot || dot < base) dot = base + strlen(base);
+
+	name_len = (size_t)(dot - base);
+	if (name_len >= sizeof(filename) - dir_len) name_len = sizeof(filename) - 1 - dir_len;
+	memcpy(filename + dir_len, base, name_len);
+
+	ext_len = e ? strlen(e) : 0;
+	if (ext_len >= sizeof(filename) - dir_len - name_len) ext_len = sizeof(filename) - 1 - dir_len - name_len;
+	if (ext_len > 0) memcpy(filename + dir_len + name_len, e, ext_len);
+	filename[dir_len + name_len + ext_len] = '\0';
 
 	return (filename);
 }
@@ -1870,46 +1890,28 @@ static void after_pause(){
 ////////////////////////////////////////////////////////////////////////////////////////
 // Ge Callback
 ////////////////////////////////////////////////////////////////////////////////////////
-struct timeval	now;
+SceKernelTimeval	now;
 	unsigned long long	diff;
 	static int fps_val=0;
 	static int real_fps_val=0;
 int g_cbid;
 #define pg_vramtop ((char *)0x04000000)
 // Ge render callback
+static volatile int g_ge_last_pass = 0;
+static volatile int g_ge_overlay_pending = 0;
 static void GeCallback(int id, void *arg)
 {
-	char			buf[128];
-
 	swap_buf^=1;
 	pg_drawframe=swap_buf^1;
 
-	if (os9x_showpass){
-		sprintf(buf,"%03d",os9x_renderingpass);
-		pgPrintBG(CMAX_X-8-strlen(buf),0,0xffff,buf);
-
-#ifndef	RELEASE
-		int Y=1;
-		char str[64];
-		#define LOG_PROFILE_FUNC(func,type) \
-			sprintf(str,"%25s (...) =%u usecs\n", #func, type.time_##func); \
-	    pgPrintBG (0,Y++,0xFFFF,str);
-
-			LOG_PROFILE_FUNC (S9xMainLoop, profile_data)
-			RESET_PROFILE_FUNC(S9xMainLoop)
-#endif
+	if (os9x_showpass) {
+		g_ge_last_pass = os9x_renderingpass;
+		g_ge_overlay_pending = 1;
 	}
 	os9x_renderingpass=0;
 
-
-	if (os9x_TurboMode) {
-		if ((s_TotalFrame>>6)&1) pgPrintBG(CMAX_X-5,33,0xffff,"TURBO");
-		else pgPrintBG(CMAX_X-5,33,0xffff,"     ");
-	}
-
-	if (os9x_lowbat) {
-		if (!((s_TotalFrame>>7)&15)) pgPrintBG(0,33,0xffff,"Low Battery/Saving disactivated");
-		else pgPrintBGRev(0,33,0xffff,"                               ");
+	if (os9x_TurboMode || os9x_lowbat) {
+		g_ge_overlay_pending = 1;
 	}
 
 	s_iFrameReal++;
@@ -1918,28 +1920,12 @@ static void GeCallback(int id, void *arg)
 		diff  = (now.tv_sec - s_tvStart.tv_sec) * 1000000 + now.tv_usec - s_tvStart.tv_usec;
 		diff /= 1000000;
 		if ( diff>=2 ) {
-				fps_val = s_iFrame/diff;
-				real_fps_val = s_iFrameReal/diff;
-				s_tvStart = now;
-				s_iFrame  = 0;
-				s_iFrameReal=0;
-		}
-
-		if (fps_val) {
-			buf[0] = ((fps_val / 100)%10) + '0';
-			buf[1] = ((fps_val / 10)%10) + '0';
-			buf[2] = (fps_val % 10) + '0';
-			buf[3] = 'F';
-			buf[4] = 'P';
-			buf[5] = 'S';
-			buf[6] = '\0';
-			pgPrintBG( CMAX_X - 7, 0, 0xffff, buf );
-		}
-		if (real_fps_val) {
-			buf[0] = ((real_fps_val / 100)%10) + '0';
-			buf[1] = ((real_fps_val / 10)%10) + '0';
-			buf[2] = (real_fps_val % 10) + '0';
-			pgPrintBG( CMAX_X - 7, 1, 0xffff, buf );
+			fps_val = s_iFrame/diff;
+			real_fps_val = s_iFrameReal/diff;
+			s_tvStart = now;
+			s_iFrame  = 0;
+			s_iFrameReal=0;
+			g_ge_overlay_pending = 1;
 		}
 	}
 	//MyCounter_drawCount();
@@ -2367,7 +2353,7 @@ void S9xProcessEvents( bool8 block ) {
 		after_pause();
 	}
 	if (os9x_autosavetimer) {
-		struct timeval now;
+		SceKernelTimeval now;
 		int diff;
 		sceKernelLibcGettimeofday( &now, 0 );
 		diff  = (now.tv_sec - os9x_autosavetimer_tv.tv_sec) * 1000000 + now.tv_usec - os9x_autosavetimer_tv.tv_usec;
@@ -2637,8 +2623,10 @@ int main(int argc,char **argv) {
             PSP_THREAD_ATTR_USER|PSP_THREAD_ATTR_VFPU, NULL);
 
   // start user thread, then wait for it to do everything else
-  sceKernelStartThread(g_mainthread, 0, NULL);
-  sceKernelWaitThreadEnd(g_mainthread, NULL);
+  if (g_mainthread >= 0) {
+    sceKernelStartThread(g_mainthread, 0, NULL);
+    sceKernelWaitThreadEnd(g_mainthread, NULL);
+  }
 
   sceKernelExitGame();
   return 0;
@@ -2735,6 +2723,37 @@ static void low_level_deinit(){
 	sceKernelDelayThread(1000000); //a try to fix hang on 2.5
 }
 
+static void os9x_osk_decode_to_sjis(const unsigned short *outtext, char *name, int limit) {
+	int i, j = 0, k;
+	if (!name || limit <= 0) return;
+	if (!outtext) {
+		name[0] = 0;
+		return;
+	}
+	for (i = 0; outtext[i] && j < limit - 1; i++) {
+		for (k = 0; k < TOTAL_TBL; k++) {
+			if (outtext[i] == map[k][1]) {
+				int code = map[k][0];
+				if (code > 0xFF) {
+					if (j + 2 >= limit) {
+						name[j] = 0;
+						return;
+					}
+					name[j++] = (char)(code >> 8);
+					name[j++] = (char)(code & 0xFF);
+				} else {
+					name[j++] = (char)(code & 0xFF);
+				}
+				break;
+			}
+		}
+		if (k == TOTAL_TBL) {
+			name[j++] = '?';
+		}
+	}
+	name[j] = 0;
+}
+
 static int scroll_message_input(char *name,int limit) {
 	struct Vertex *vertices,*vertices_ptr;
 	u16 *scr_bg=(u16*)(0x44000000+(512*272*2)*2);
@@ -2789,10 +2808,9 @@ static int scroll_message_input(char *name,int limit) {
 						name[name_pos]=0;
 						break;
 					default:
-						if (key>=32) {
-							name[name_pos]=key;
-							if (name_pos<limit-1) name_pos++;
-								name[name_pos]=0;
+						if (key>=32 && limit > 0 && name_pos < limit - 1) {
+							name[name_pos++]=key;
+							name[name_pos]=0;
 						}
 						break;
 				}
@@ -2926,18 +2944,7 @@ static int scroll_message_input(char *name,int limit) {
 
 		if (data[0].result!=PSP_UTILITY_OSK_RESULT_CHANGED) return 0;
 
-		j=0;
-		for(i = 0; data[0].outtext[i]; i++) {
-			for (k=0;k<TOTAL_TBL;k++) {
-				if (data[0].outtext[i]==map[k][1]) {
-					name[j++]=map[k][0]>>8;
-					if (map[k][0] > 0xFF) name[j++]=map[k][0]&0xFF;
-					break;
-				}
-			}
-			if (k == TOTAL_TBL) name[j++]='?';
-		}
-		name[j]=0;
+		os9x_osk_decode_to_sjis(data[0].outtext, name, limit);
 
 		return 1;
 	}
@@ -3400,7 +3407,8 @@ static int os9x_getfile() {
 #endif
 	char *file_ext=strrchr((const char *)rom_filename,'/');
 	if (!file_ext) file_ext=rom_filename;
-  strcpy(shortrom_filename,file_ext+1);
+	else file_ext++;
+  snprintf(shortrom_filename,sizeof(shortrom_filename),"%s",file_ext);
 
 	if (strcasecmp(os9x_filename_ext(rom_filename),"spc")==0) {
 		return 2;
@@ -3523,6 +3531,7 @@ static int init_snes_rom() {
 	pgCopyScreen();
 
 	if ( !Memory.LoadROM( rom_filename ) ){
+		Memory.Deinit();
 		msgBoxLines(s9xTYL_msg[ERR_LOADING_ROM], 60 * 2);
 		return -1;
 	} else {
@@ -3586,6 +3595,7 @@ static int init_snes_rom() {
 
 	S9xInitDisplay();
 	if ( !S9xGraphicsInit() ){
+		Memory.Deinit();
 		msgBoxLines(s9xTYL_msg[ERR_INIT_GFX], 60 * 2);
 		return -1;
 	}
@@ -3894,9 +3904,13 @@ static int user_main(SceSize args, void* argp) {
 			Memory.SaveSRAM( (char*)S9xGetSaveFilename(".SRM") );
 			//S9xSaveCheatFile( (char*)S9xGetSaveFilename( ".cht" ) );
 			save_rom_settings(Memory.ROMCRC32,Memory.ROMName);
-			close_snes_rom();
-			in_emu=0;
 		}
+	}
+	if (in_emu==1) {
+		close_snes_rom();
+		in_emu=0;
+	} else {
+		StopSoundThread();
 	}
 
 	low_level_deinit();

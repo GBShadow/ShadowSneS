@@ -169,6 +169,11 @@ def generate_extracted_headers(out_dir: Path) -> None:
         encoding="utf-8",
     )
 
+    psp_cpp = (ROOT / "psp" / "psp.cpp").read_bytes().decode("latin-1")
+    save_fn = extract_c_function(psp_cpp, r"const\s+char\s*\*S9xGetSaveFilename\s*\([^)]*\)\s*\{")
+    osk_fn = extract_c_function(psp_cpp, r"static\s+void\s+os9x_osk_decode_to_sjis\s*\([^)]*\)\s*\{")
+    (out_dir / "psp_cpp_sut.inc").write_text(save_fn + "\n\n" + osk_fn + "\n", encoding="utf-8")
+
 
 def build_unzip_objects(out_dir: Path) -> list[str]:
     """Compile real unzip.c and minimal zlib objects for host testing."""

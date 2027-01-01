@@ -257,11 +257,69 @@ static bool test_os9x_findhacks_respects_rom_bounds() {
     return true;
 }
 
+// --- T27: psp/psp.cpp S9xGetSaveFilename & os9x_osk_decode_to_sjis ---
+namespace psp_cpp_sut {
+#ifndef _MAX_PATH
+static constexpr int _MAX_PATH = 260;
+#endif
+static char SaveDir[256] = "ms0:/SAVES";
+struct FakeMem { char ROMFilename[256]; };
+static FakeMem Memory = {};
+static constexpr int TOTAL_TBL = 3;
+static const unsigned short map[TOTAL_TBL][2] = {
+    { 'A', 0x0041 },
+    { 'z', 0x007A },
+    { 0x82A0, 0x3042 }, // Shift-JIS hiragana 'a'
+};
+#include "psp_cpp_sut.inc"
+} // namespace psp_cpp_sut
+
+static bool test_psp_osk_decode_bounds_and_sjis() {
+    using namespace psp_cpp_sut;
+    // >31 chars mixed ASCII + 2-byte Shift-JIS into 32-byte buffer (limit = 31).
+    unsigned short in[40];
+    for (int i = 0; i < 38; i++) in[i] = 0x3042; // 2 bytes each
+    in[38] = 0;
+    char out[40];
+    std::memset(out, 0xCC, sizeof(out));
+    os9x_osk_decode_to_sjis(in, out, 31);
+    size_t len = std::strlen(out);
+    if (len != 30) return false; // 15 * 2 bytes = 30 <= 30, next 2-byte char would hit 32 >= 31
+    if (static_cast<unsigned char>(out[0]) != 0x82 || static_cast<unsigned char>(out[1]) != 0xA0) return false;
+    for (int i = 31; i < 40; i++) {
+        if (static_cast<unsigned char>(out[i]) != 0xCC) return false;
+    }
+    return true;
+}
+
+static bool test_psp_osk_decode_ascii_single_byte() {
+    using namespace psp_cpp_sut;
+    unsigned short in[] = { 0x0041, 0x007A, 0x1234, 0 }; // 'A', 'z', unknown -> '?'
+    char out[16];
+    std::memset(out, 0xCC, sizeof(out));
+    os9x_osk_decode_to_sjis(in, out, 16);
+    return std::strcmp(out, "Az?") == 0;
+}
+
+static bool test_psp_save_filename_without_slash_or_dot() {
+    std::strcpy(psp_cpp_sut::SaveDir, "ms0:/SAVES");
+    std::strcpy(psp_cpp_sut::Memory.ROMFilename, "bare_rom_name");
+    const char *r1 = psp_cpp_sut::S9xGetSaveFilename(".SRM");
+    if (std::strcmp(r1, "ms0:/SAVES/bare_rom_name.SRM") != 0) return false;
+
+    std::strcpy(psp_cpp_sut::Memory.ROMFilename, "ms0:/ROMS/game.smc");
+    const char *r2 = psp_cpp_sut::S9xGetSaveFilename(".z00");
+    return std::strcmp(r2, "ms0:/SAVES/game.z00") == 0;
+}
+
 int main() {
     RUN_TEST(test_loadfname_without_extension_does_not_crash);
     RUN_TEST(test_getstate_closes_only_when_open_succeeds);
     RUN_TEST(test_checkdirs_uses_slash_saves_and_closes_ef0);
     RUN_TEST(test_os9x_findhacks_respects_rom_bounds);
+    RUN_TEST(test_psp_osk_decode_bounds_and_sjis);
+    RUN_TEST(test_psp_osk_decode_ascii_single_byte);
+    RUN_TEST(test_psp_save_filename_without_slash_or_dot);
     std::printf("Total: %d passed, %d failed\n", g_tests_run - g_tests_failed, g_tests_failed);
     return g_tests_failed ? 1 : 0;
 }
