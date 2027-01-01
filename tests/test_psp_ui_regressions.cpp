@@ -1,7 +1,16 @@
 #include <cassert>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
+#include <string>
 #include <strings.h>
+#include <vector>
+
+#ifdef _WIN32
+#include <direct.h>
+#else
+#include <sys/stat.h>
+#endif
 
 // Minimal stubs to compile and exercise real psp/psp_state.c logic on the host.
 struct ScePspDateTime {
@@ -27,10 +36,15 @@ static int g_unfreeze_calls = 0;
 static int g_reschedule_calls = 0;
 static int os9x_externstate_mode = 0;
 
-enum { FOUND_SRAM = 0 };
-static const char *s9xTYL_msg[] = { "found sram" };
+enum {
+    FOUND_SRAM = 0,
+    ASK_SAVEDIR = 1
+};
+static const char *s9xTYL_msg[] = { "found sram", "ask savedir" };
 
 struct FakeMemory {
+    unsigned char *ROM = nullptr;
+    unsigned int MAX_ROM_SIZE = 0;
     void LoadSRAM(char *) { g_load_sram_calls++; }
     void SaveSRAM(char *) {}
 } Memory;
@@ -55,6 +69,76 @@ static void msgBoxLines(const char *, int) {}
 
 namespace psp_state_sut {
 #include "psp/psp_state.c"
+}
+
+// Minimal stubs to compile and exercise real checkdirs() & os9x_findhacks() from psp/psp_utils.c.
+namespace psp_utils_sut {
+static char LaunchDir[256] = {};
+static char SaveDir[256] = {};
+
+struct FakeDopenRecord {
+    std::string path;
+    int fd;
+};
+static std::vector<FakeDopenRecord> g_dopen_calls;
+static std::vector<int> g_dclose_calls;
+static std::vector<std::string> g_mkdir_calls;
+static int g_dopen_next_fd = 10;
+static std::string g_succeed_dopen_path;
+static int g_pad_val = 0;
+
+static int sceIoDopen(const char *path) {
+    int fd = (path && g_succeed_dopen_path == path) ? g_dopen_next_fd++ : -1;
+    g_dopen_calls.push_back({path ? path : "", fd});
+    return fd;
+}
+static int sceIoDclose(int fd) {
+    g_dclose_calls.push_back(fd);
+    return 0;
+}
+static int sceIoMkdir(const char *path, int) {
+    g_mkdir_calls.push_back(path ? path : "");
+    return 0;
+}
+static int get_pad() { return g_pad_val; }
+static void pgWaitV() {}
+static void sceKernelDelayThread(int) {}
+
+// Unused utility dialog stubs required to compile checkdirs().
+enum {
+    PSP_SYSTEMPARAM_LANGUAGE_ENGLISH = 1,
+    PSP_UTILITY_ACCEPT_CROSS = 1,
+    PSP_UTILITY_SAVEDATA_AUTOSAVE = 1,
+    PSP_UTILITY_SAVEDATA_FOCUS_FIRSTEMPTY = 1,
+    PSP_UTILITY_DIALOG_VISIBLE = 1,
+    PSP_UTILITY_DIALOG_QUIT = 2
+};
+struct FakeBuf { const void *buf; unsigned int bufSize; unsigned int size; };
+struct FakeBase {
+    unsigned int size;
+    int language, buttonSwap, graphicsThread, accessThread, fontThread, soundThread;
+};
+struct FakeSfo { char title[128], savedataTitle[128], detail[1024]; int parentalLevel; };
+struct SceUtilitySavedataParam {
+    FakeBase base;
+    int mode, overwrite;
+    char gameName[16], saveName[20];
+    FakeSfo sfoParam;
+    FakeBuf pic1FileData, icon0FileData, icon1FileData, snd0FileData;
+    int focus;
+};
+static unsigned char pic1[1] = {0};
+static unsigned int size_pic1 = 1;
+static unsigned char icon0[1] = {0};
+static unsigned int size_icon0 = 1;
+static int sceUtilitySavedataInitStart(SceUtilitySavedataParam *) { return 0; }
+static int sceUtilitySavedataGetStatus() { return PSP_UTILITY_DIALOG_QUIT; }
+static int sceUtilitySavedataUpdate(int) { return 0; }
+static int sceUtilitySavedataShutdownStart() { return 0; }
+static constexpr int PSP_CTRL_CIRCLE = 1;
+static constexpr int PSP_CTRL_CROSS = 2;
+
+#include "psp_utils_sut.inc"
 }
 
 static int g_tests_run = 0;
@@ -96,9 +180,88 @@ static bool test_getstate_closes_only_when_open_succeeds() {
     return rc_ok == 1 && g_close_calls == 1;
 }
 
+static bool test_checkdirs_uses_slash_saves_and_closes_ef0() {
+    using namespace psp_utils_sut;
+
+    // 1. Verify LaunchDir + "/SAVES" path join (not "LaunchDirSAVES").
+    std::strcpy(LaunchDir, "ms0:/PSP/GAME/ShadowSneS");
+    g_dopen_calls.clear();
+    g_dclose_calls.clear();
+    g_mkdir_calls.clear();
+    g_succeed_dopen_path = "ms0:/PSP/GAME/ShadowSneS/SAVES";
+    checkdirs();
+    if (g_dopen_calls.size() < 2) return false;
+    if (g_dopen_calls[1].path != "ms0:/PSP/GAME/ShadowSneS/SAVES") return false;
+    if (std::strcmp(SaveDir, "ms0:/PSP/GAME/ShadowSneS/SAVES") != 0) return false;
+    if (g_dclose_calls.size() != 1 || g_dclose_calls[0] != g_dopen_calls[1].fd) return false;
+
+    // 2. Verify ef0: fallback assigns fd and closes it cleanly.
+    g_dopen_calls.clear();
+    g_dclose_calls.clear();
+    g_succeed_dopen_path = "ef0:/PSP/SAVEDATA/S9XTYLSAVES";
+    checkdirs();
+    if (g_dopen_calls.size() != 4) return false;
+    if (g_dopen_calls[3].path != "ef0:/PSP/SAVEDATA/S9XTYLSAVES") return false;
+    if (g_dclose_calls.size() != 1 || g_dclose_calls[0] != g_dopen_calls[3].fd) return false;
+    return true;
+}
+
+static bool test_os9x_findhacks_respects_rom_bounds() {
+    using namespace psp_utils_sut;
+
+    char tmp_dir[] = "tests_tmp_hackdir";
+    char data_dir[] = "tests_tmp_hackdir/DATA";
+#ifdef _WIN32
+    _mkdir(tmp_dir);
+    _mkdir(data_dir);
+#else
+    mkdir(tmp_dir, 0777);
+    mkdir(data_dir, 0777);
+#endif
+    std::string dat_path = std::string(data_dir) + "/snesadvance.dat";
+    FILE *f = std::fopen(dat_path.c_str(), "wb");
+    if (!f) return false;
+    // CRC 12345678:
+    // - 0x07=42DB (2-byte write at last valid index -> must NOT overflow past byte 7)
+    // - 0x08=42   (1-byte write at MAX_ROM_SIZE -> must NOT write)
+    // - 0x02=4242 (2-byte write in bounds -> MUST write)
+    const char *content = "12345678|07=42DB,08=42,02=4242\r\n";
+    std::fwrite(content, 1, std::strlen(content), f);
+    std::fclose(f);
+
+    // Allocate 8 ROM bytes + 4 sentinel guard bytes after it.
+    unsigned char rom_with_guard[12];
+    std::memset(rom_with_guard, 0xAA, sizeof(rom_with_guard));
+    Memory.ROM = rom_with_guard;
+    Memory.MAX_ROM_SIZE = 8;
+    std::strcpy(LaunchDir, tmp_dir);
+
+    int rc = os9x_findhacks(0x12345678);
+
+    std::remove(dat_path.c_str());
+#ifdef _WIN32
+    _rmdir(data_dir);
+    _rmdir(tmp_dir);
+#else
+    std::remove(data_dir);
+    std::remove(tmp_dir);
+#endif
+
+    if (rc != 1) return false;
+    // In-bounds 2-byte write succeeded.
+    if (rom_with_guard[2] != 0x42 || rom_with_guard[3] != 0x42) return false;
+    // Boundary/OOB writes left byte 7 and sentinel bytes untouched.
+    for (int idx = 7; idx < 12; idx++) {
+        if (rom_with_guard[idx] != 0xAA) return false;
+    }
+    return true;
+}
+
 int main() {
     RUN_TEST(test_loadfname_without_extension_does_not_crash);
     RUN_TEST(test_getstate_closes_only_when_open_succeeds);
+    RUN_TEST(test_checkdirs_uses_slash_saves_and_closes_ef0);
+    RUN_TEST(test_os9x_findhacks_respects_rom_bounds);
     std::printf("Total: %d passed, %d failed\n", g_tests_run - g_tests_failed, g_tests_failed);
     return g_tests_failed ? 1 : 0;
 }

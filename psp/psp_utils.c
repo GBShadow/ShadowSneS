@@ -82,7 +82,7 @@ void load_background(){
 	zip_file = unzOpen(str);
 	if (zip_file) {
 		unz_global_info pglobal_info;
-		struct timeval now;
+		SceKernelTimeval now;
 		int num;
 		sceKernelLibcGettimeofday( &now, 0 );
 		srand((now.tv_usec+now.tv_sec*1000000));
@@ -575,7 +575,7 @@ static void checkdirs() {
 		sceIoMkdir(SaveDir, 0777);
 	} else sceIoDclose(i);
 
-	strcpy(dst, "SAVES");
+	strcpy(dst, "/SAVES");
 	i = sceIoDopen(SaveDir);
 	if (i < 0) {
 		strcpy(SaveDir, "ms0:/PSP/SAVEDATA/S9XTYLSAVES");
@@ -584,7 +584,7 @@ static void checkdirs() {
 		if (i < 0) {
 			*SaveDir = 'e';
 			*(SaveDir + 1) = 'f';
-			sceIoDopen(SaveDir);
+			i = sceIoDopen(SaveDir);
 		}
 	}
         if (i >= 0) {
@@ -695,15 +695,17 @@ static void getsysparam(){
 	if (sceUtilityGetSystemParamString(PSP_SYSTEMPARAM_ID_STRING_NICKNAME,sVal,256)!=(int)PSP_SYSTEMPARAM_RETVAL_FAIL){
 		//get nick name
 		//now convert to sjis
+		sVal[sizeof(sVal)-1]='\0';
 		int i=0,j=0;
-		int utf8;
-		while (sVal[i]) {
-			utf8=(int)sVal[i++];
-			utf8=(utf8<<8)|(int)sVal[i++];
-			utf8=(utf8<<8)|(int)sVal[i++];
+		unsigned int utf8;
+		while (i + 2 < (int)sizeof(sVal) && sVal[i] && sVal[i+1] && sVal[i+2] && j + 2 < (int)sizeof(os9x_nickname)) {
+			utf8=((unsigned int)(unsigned char)sVal[i]<<16) |
+			     ((unsigned int)(unsigned char)sVal[i+1]<<8) |
+			     (unsigned int)(unsigned char)sVal[i+2];
+			i+=3;
 
 			for (int k=0;k<sjis_xlate_entries;k++) {
-				if (utf8==sjis_xlate[k].utf8) {
+				if ((int)utf8==sjis_xlate[k].utf8) {
 					os9x_nickname[j++]=sjis_xlate[k].sjis>>8;
 					os9x_nickname[j++]=sjis_xlate[k].sjis&0xFF;
 					break;
@@ -820,11 +822,15 @@ static int os9x_findhacks(int game_crc32){
 	sprintf(str,"%s/DATA/snesadvance.dat",LaunchDir);
 	f=fopen(str,"rb");
 	if (!f) return 0;
+	long fsize;
 	fseek(f,0,SEEK_END);
-	size_snesadvance=ftell(f);
+	fsize=ftell(f);
+	if (fsize<=0) {fclose(f);return 0;}
+	size_snesadvance=(unsigned int)fsize;
 	fseek(f,0,SEEK_SET);
 	snesadvance=(unsigned char*)malloc(size_snesadvance);
-	fread(snesadvance,1,size_snesadvance,f);
+	if (!snesadvance) {fclose(f);return 0;}
+	if (fread(snesadvance,1,size_snesadvance,f)!=size_snesadvance) {free(snesadvance);fclose(f);return 0;}
 	fclose(f);
 
 	for (;;) {
@@ -854,17 +860,23 @@ static int os9x_findhacks(int game_crc32){
 					i++;
 				}
 				if (i==size_snesadvance) {free(snesadvance);return 0;}
+				if (i-j>=sizeof(str)) {free(snesadvance);return 0;}
 				memcpy(str,&snesadvance[j],i-j);
 				str[i-j]=0;
-				sscanf(str,"%X=%X",&adr,&val);
-				//sprintf(str,"read : %X=%X",adr,val);
-				//pgPrintAllBG(32,31-p++,0xFFFF,str);
-				
-				if ((val==0x42)||((val&0xFF00)==0x4200)) {
-					if (val&0xFF00) {
-						Memory.ROM[adr]=(val>>8)&0xFF;
-						Memory.ROM[adr+1]=val&0xFF;
-					} else Memory.ROM[adr]=val;
+				if (sscanf(str,"%X=%X",&adr,&val)==2) {
+					//sprintf(str,"read : %X=%X",adr,val);
+					//pgPrintAllBG(32,31-p++,0xFFFF,str);
+					
+					if ((val==0x42)||((val&0xFF00)==0x4200)) {
+						if (val&0xFF00) {
+							if (adr>=0 && (unsigned int)adr+1<Memory.MAX_ROM_SIZE) {
+								Memory.ROM[adr]=(val>>8)&0xFF;
+								Memory.ROM[adr+1]=val&0xFF;
+							}
+						} else if (adr>=0 && (unsigned int)adr<Memory.MAX_ROM_SIZE) {
+							Memory.ROM[adr]=val;
+						}
+					}
 				}
 
 				if (snesadvance[i]==0x0D) {free(snesadvance);return 1;}
@@ -1216,5 +1228,6 @@ int endUSBdrivers(void) {
 		sceUsbStop(PSP_USBSTOR_DRIVERNAME,0,NULL);
 		sceUsbStop(PSP_USBBUS_DRIVERNAME,0,NULL);
 	}
+	return 0;
 }
 #endif //FW3X

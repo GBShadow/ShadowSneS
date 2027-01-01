@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -17,35 +19,71 @@ SUITES = [
 ]
 
 
+def extract_c_function(source: str, signature_pattern: str) -> str:
+    """Extract a function definition from source by brace matching."""
+    match = re.search(signature_pattern, source)
+    if not match:
+        raise ValueError(f"Could not find function matching {signature_pattern!r}")
+    start = match.start()
+    brace_start = source.index("{", match.end() - 1)
+    depth = 0
+    for idx in range(brace_start, len(source)):
+        ch = source[idx]
+        if ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+            if depth == 0:
+                return source[start : idx + 1]
+    raise ValueError(f"Unbalanced braces for function matching {signature_pattern!r}")
+
+
+def generate_extracted_headers(out_dir: Path) -> None:
+    """Extract production functions from PSP-coupled .c files for real host tests."""
+    psp_utils = (ROOT / "psp" / "psp_utils.c").read_text(encoding="utf-8", errors="replace")
+    checkdirs_src = extract_c_function(psp_utils, r"static\s+void\s+checkdirs\s*\(\s*\)\s*\{")
+    findhacks_src = extract_c_function(
+        psp_utils, r"static\s+int\s+os9x_findhacks\s*\(\s*int\s+game_crc32\s*\)\s*\{"
+    )
+    (out_dir / "psp_utils_sut.inc").write_text(
+        checkdirs_src + "\n\n" + findhacks_src + "\n", encoding="utf-8"
+    )
+
+
 def main() -> int:
     ran = 0
     failed = 0
-    for name in SUITES:
-        src = TESTS_DIR / name
-        if not src.exists():
-            continue
-        exe = TESTS_DIR / (src.stem + (".exe" if os.name == "nt" else ""))
-        compile_cmd = [
-            "g++",
-            "-std=c++17",
-            "-O2",
-            "-Wall",
-            "-Wextra",
-            f"-I{ROOT}",
-            str(src),
-            "-o",
-            str(exe),
-        ]
-        print(f"[build] {' '.join(compile_cmd)}")
-        res = subprocess.run(compile_cmd, cwd=ROOT)
-        if res.returncode != 0:
-            failed += 1
-            continue
-        print(f"[run]   {exe}")
-        res = subprocess.run([str(exe)], cwd=ROOT)
-        ran += 1
-        if res.returncode != 0:
-            failed += 1
+    with tempfile.TemporaryDirectory(prefix="shadowsnes_tests_") as tmp:
+        gen_dir = Path(tmp)
+        generate_extracted_headers(gen_dir)
+
+        for name in SUITES:
+            src = TESTS_DIR / name
+            if not src.exists():
+                continue
+            exe = gen_dir / (src.stem + (".exe" if os.name == "nt" else ""))
+            compile_cmd = [
+                "g++",
+                "-std=c++17",
+                "-O2",
+                "-Wall",
+                "-Wextra",
+                f"-I{ROOT}",
+                f"-I{gen_dir}",
+                str(src),
+                "-o",
+                str(exe),
+            ]
+            print(f"[build] {' '.join(compile_cmd)}")
+            res = subprocess.run(compile_cmd, cwd=ROOT)
+            if res.returncode != 0:
+                failed += 1
+                continue
+            print(f"[run]   {exe}")
+            res = subprocess.run([str(exe)], cwd=ROOT)
+            ran += 1
+            if res.returncode != 0:
+                failed += 1
 
     if ran == 0 and failed == 0:
         print("No host test suites found.", file=sys.stderr)

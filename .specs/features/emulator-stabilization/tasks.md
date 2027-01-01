@@ -297,10 +297,12 @@ T41 → T42 → T43 → T44 → T45
 
 **Done when**:
 
-- [ ] `psp/psp_utils.c` compila sem erro de `SceKernelTimeval` nem warning de retorno ausente em `endUSBdrivers`
-- [ ] `checkdirs()` usa `"/SAVES"` e atribui/fecha `sceIoDopen(SaveDir)`
-- [ ] `os9x_findhacks` valida `adr + 1 < Memory.MAX_ROM_SIZE` e erros de I/O
-- [ ] Testes unitários de `checkdirs` path join e bounds de speedhack adicionados em `tests/test_psp_ui_regressions.cpp` (2 novos testes passam)
+- [x] `psp/psp_utils.c` compila sem erro de `SceKernelTimeval` nem warning de retorno ausente em `endUSBdrivers`
+- [x] `checkdirs()` usa `"/SAVES"` e atribui/fecha `sceIoDopen(SaveDir)`
+- [x] `os9x_findhacks` valida `adr + 1 < Memory.MAX_ROM_SIZE` e erros de I/O
+- [x] Testes unitários de `checkdirs` path join e bounds de speedhack adicionados em `tests/test_psp_ui_regressions.cpp` (2 novos testes passam)
+
+**Status**: Done (verificado: `tests/run_host_tests.py` 4 passed, 0 failed; `psp-g++ -fsyntax-only` com `-DFW3X` e `-UFW3X` -> `PSP_UTILS_FW3X_OK`/`PSP_UTILS_UFW3X_OK`, sem erro de `SceKernelTimeval` nem warning de retorno ausente em `endUSBdrivers`)
 
 **Tests**: unit
 **Gate**: Build
