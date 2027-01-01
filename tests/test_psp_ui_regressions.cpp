@@ -445,6 +445,22 @@ static bool test_menu_pick_music_one_track() {
            menu_pick_music_index(1, 5, 1) == 0;
 }
 
+// --- T30: psp/pg.c Shift-JIS glyph lookup bounds ---
+namespace pg_sut {
+#include "pg_sut.inc"
+} // namespace pg_sut
+
+static bool test_pg_sjis_lookup_rejects_font404_and_oob() {
+    using namespace pg_sut;
+    // SJIS 0x81AD -> EUC 0xA2AF (start of font404 hole) -> must return -1.
+    if (pg_sjis_to_zenkaku_index(0x81, 0xAD, 8000) != -1) return false;
+    // Out-of-range lead/trail bytes that produce negative or >= max_glyphs -> must return -1.
+    if (pg_sjis_to_zenkaku_index(0x80, 0x01, 8000) != -1) return false;
+    if (pg_sjis_to_zenkaku_index(0xEF, 0xFC, 100) != -1) return false;
+    // Valid glyph: SJIS 0x8140 (ideographic space) -> EUC 0xA1A1 -> index 0.
+    return pg_sjis_to_zenkaku_index(0x81, 0x40, 8000) == 0;
+}
+
 int main() {
     RUN_TEST(test_loadfname_without_extension_does_not_crash);
     RUN_TEST(test_getstate_closes_only_when_open_succeeds);
@@ -459,6 +475,7 @@ int main() {
     RUN_TEST(test_menu_inputname_clamps_to_21_and_big_endian_sjis);
     RUN_TEST(test_menu_pick_music_zero_tracks);
     RUN_TEST(test_menu_pick_music_one_track);
+    RUN_TEST(test_pg_sjis_lookup_rejects_font404_and_oob);
     std::printf("Total: %d passed, %d failed\n", g_tests_run - g_tests_failed, g_tests_failed);
     return g_tests_failed ? 1 : 0;
 }

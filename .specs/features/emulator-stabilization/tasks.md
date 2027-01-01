@@ -918,8 +918,10 @@ T41 → T42 → T43 → T44 → T45
 
 **Done when**:
 
-- [ ] Caracteres em `font404[]` ou fora do intervalo retornam/pulam sem indexação negativa nem OOB
-- [ ] Teste unitário em `tests/test_psp_ui_regressions.cpp` valida lookup inválido sem crash (1 novo teste passa)
+- [x] Caracteres em `font404[]` ou fora do intervalo retornam/pulam sem indexação negativa nem OOB
+- [x] Teste unitário em `tests/test_psp_ui_regressions.cpp` valida lookup inválido sem crash (1 novo teste passa)
+
+**Status**: Done (verificado: `tests/run_host_tests.py` 50 passed, 0 failed; `psp/pg.o` compilado em `pspdev/pspdev:latest` sem erros)
 
 **Tests**: unit
 **Gate**: Quick

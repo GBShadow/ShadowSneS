@@ -603,11 +603,10 @@ static void Draw_Char_Hankaku_shadow(int x, int y, unsigned char c,
 //}
 
 
-static void Draw_Char_Zenkaku(int x, int y, unsigned char u, unsigned char d,
-	int col, unsigned short *vbuff, int pitch, int init_with_bg)
+static long pg_sjis_to_zenkaku_index(unsigned char u, unsigned char d, long max_glyphs)
 {
-	// ELISA100.FNTに存在しない文字
-	unsigned short font404[] = {
+	// Characters missing from ELISA100.FNT
+	static const unsigned short font404[] = {
 		0xA2AF, 11,
 		0xA2C2, 8,
 		0xA2D1, 11,
@@ -628,46 +627,51 @@ static void Draw_Char_Zenkaku(int x, int y, unsigned char u, unsigned char d,
 		0xF4A5, 1030,
 		0,0
 	};
+	unsigned short code;
+	long n;
+	int j;
+
+	code = (unsigned short)((u << 8) + d);
+	if (code >= 0xE000) code -= 0x4000;
+	code = (unsigned short)(((((code >> 8) & 0xFF) - 0x81) << 9) + (code & 0x00FF));
+	if ((code & 0x00FF) >= 0x80) code--;
+	if ((code & 0x00FF) >= 0x9E) code += 0x62;
+	else code -= 0x40;
+	code += 0x2121 + 0x8080;
+
+	n = (long)(((code >> 8) & 0xFF) - 0xA1) * (0xFF - 0xA1)
+		+ (long)(code & 0xFF) - 0xA1;
+	j = 0;
+	while (font404[j]) {
+		if (code >= font404[j]) {
+			if (code <= font404[j] + font404[j + 1] - 1) {
+				return -1;
+			}
+			n -= font404[j + 1];
+		}
+		j += 2;
+	}
+	if (n < 0 || n >= max_glyphs) {
+		return -1;
+	}
+	return n;
+}
+
+static void Draw_Char_Zenkaku(int x, int y, unsigned char u, unsigned char d,
+	int col, unsigned short *vbuff, int pitch, int init_with_bg)
+{
 	unsigned short *vr;
 	unsigned short *fnt;
 	unsigned short pt;
 	int x1,y1;
-
-	unsigned long n;
-	unsigned short code;
-	int j;
+	long n;
 
 	unsigned char buffer[14*14];
 	int rr,vv,bb,r,v,b;
 	int tot;
 
-	// SJISコードの生成
-	code = u;
-	code = (code<<8) + d;
-
-	// SJISからEUCに変換
-	if(code >= 0xE000) code-=0x4000;
-	code = ((((code>>8)&0xFF)-0x81)<<9) + (code&0x00FF);
-	if((code & 0x00FF) >= 0x80) code--;
-	if((code & 0x00FF) >= 0x9E) code+=0x62;
-	else code-=0x40;
-	code += 0x2121 + 0x8080;
-
-	// EUCから恵梨沙フォントの番号を生成
-	n = (((code>>8)&0xFF)-0xA1)*(0xFF-0xA1)
-		+ (code&0xFF)-0xA1;
-	j=0;
-	while(font404[j]) {
-		if(code >= font404[j]) {
-			if(code <= font404[j]+font404[j+1]-1) {
-				n = -1;
-				break;
-			} else {
-				n-=font404[j+1];
-			}
-		}
-		j+=2;
-	}
+	n = pg_sjis_to_zenkaku_index(u, d, (long)(sizeof(zenkaku_font12) / sizeof(zenkaku_font12[0]) / 12));
+	if (n < 0) return;
 	fnt = (unsigned short *)&zenkaku_font12[n*12];
 
 	// draw
@@ -713,68 +717,18 @@ static void Draw_Char_Zenkaku_shadow(int x, int y,
 	unsigned char u, unsigned char d,
 	unsigned short *vbuff, int pitch, int init_with_bg)
 {
-	// ELISA100.FNTに存在しない文字
-	unsigned short font404[] = {
-		0xA2AF, 11,
-		0xA2C2, 8,
-		0xA2D1, 11,
-		0xA2EB, 7,
-		0xA2FA, 4,
-		0xA3A1, 15,
-		0xA3BA, 7,
-		0xA3DB, 6,
-		0xA3FB, 4,
-		0xA4F4, 11,
-		0xA5F7, 8,
-		0xA6B9, 8,
-		0xA6D9, 38,
-		0xA7C2, 15,
-		0xA7F2, 13,
-		0xA8C1, 720,
-		0xCFD4, 43,
-		0xF4A5, 1030,
-		0,0
-	};
 	unsigned short *vr;
 	unsigned short *fnt;
 	unsigned short pt;
 	int x1,y1;
-
-	unsigned long n;
-	unsigned short code;
-	int j;
+	long n;
 	
 	unsigned char buffer[14*14];	
 	int rr,vv,bb,r,v,b,col;
 	int tot;
 
-	// SJISコードの生成
-	code = u;
-	code = (code<<8) + d;
-
-	// SJISからEUCに変換
-	if(code >= 0xE000) code-=0x4000;
-	code = ((((code>>8)&0xFF)-0x81)<<9) + (code&0x00FF);
-	if((code & 0x00FF) >= 0x80) code--;
-	if((code & 0x00FF) >= 0x9E) code+=0x62;
-	else code-=0x40;
-	code += 0x2121 + 0x8080;
-
-	// EUCから恵梨沙フォントの番号を生成
-	n = (((code>>8)&0xFF)-0xA1)*(0xFF-0xA1)
-		+ (code&0xFF)-0xA1;
-	j=0;
-	while(font404[j]) {
-		if(code >= font404[j]) {
-			if(code <= font404[j]+font404[j+1]-1) {
-				n = -1;
-				break;
-			} else {
-				n-=font404[j+1];
-			}
-		}
-		j+=2;
-	}
+	n = pg_sjis_to_zenkaku_index(u, d, (long)(sizeof(zenkaku_font12) / sizeof(zenkaku_font12[0]) / 12));
+	if (n < 0) return;
 	fnt = (unsigned short *)&zenkaku_font12[n*12];
 
 	// draw

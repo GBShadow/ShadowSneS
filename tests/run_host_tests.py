@@ -187,6 +187,10 @@ def generate_extracted_headers(out_dir: Path) -> None:
         "\n\n".join([bat_fn, music_fn, menu_osk_fn]) + "\n", encoding="utf-8"
     )
 
+    pg_src = (ROOT / "psp" / "pg.c").read_text(encoding="utf-8", errors="replace")
+    pg_idx_fn = extract_c_function(pg_src, r"static\s+long\s+pg_sjis_to_zenkaku_index\s*\([^)]*\)\s*\{")
+    (out_dir / "pg_sut.inc").write_text(pg_idx_fn + "\n", encoding="utf-8")
+
 
 def build_unzip_objects(out_dir: Path) -> list[str]:
     """Compile real unzip.c and minimal zlib objects for host testing."""

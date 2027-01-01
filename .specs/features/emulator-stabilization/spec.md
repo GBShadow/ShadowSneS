@@ -210,7 +210,7 @@ Todas as ambiguidades de escopo e trade-offs estão registradas abaixo (o usuár
 | PSP-01 | P1: Segurança de Memória, Threading e Saves na Camada PSP | T19, T27 | Verified |
 | PSP-02 | P1: Segurança de Memória, Threading e Saves na Camada PSP | T27 | Verified |
 | PSP-03 | P1: Segurança de Memória, Threading e Saves na Camada PSP | T27, T29 | Verified |
-| PSP-04 | P1: Segurança de Memória, Threading e Saves na Camada PSP | T28 | Implementing |
+| PSP-04 | P1: Segurança de Memória, Threading e Saves na Camada PSP | T28, T30 | Verified |
 | PSP-05 | P1: Segurança de Memória, Threading e Saves na Camada PSP | T7, T8, T27, T29 | Verified |
 | PSP-06 | P2: Estabilidade de Adhoc, PRXs, Blitter, Menu e Gráficos | Design | Pending |
 | PSP-07 | P2: Estabilidade de Adhoc, PRXs, Blitter, Menu e Gráficos | Design | Pending |
