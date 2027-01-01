@@ -301,6 +301,91 @@ static bool test_c4op0d_handles_zero_vector() {
     return C41FXVal == 29 && C41FYVal == 39;
 }
 
+// --- T14: c4emu.cpp wireframe infinite loop, C4RAM bounds, NULL checks ---
+namespace c4emu_sut {
+static inline uint16 READ_WORD(const uint8 *p) { return static_cast<uint16>(p[0] | (p[1] << 8)); }
+static inline uint32 READ_3WORD(const uint8 *p) { return static_cast<uint32>(p[0] | (p[1] << 8) | (p[2] << 16)); }
+static inline void WRITE_WORD(uint8 *p, uint16 v) { p[0] = v & 0xff; p[1] = (v >> 8) & 0xff; }
+static inline void WRITE_3WORD(uint8 *p, uint32 v) { p[0] = v & 0xff; p[1] = (v >> 8) & 0xff; p[2] = (v >> 16) & 0xff; }
+#define SAR(b, n) ((b) >> (n))
+struct SMemory { uint8 *C4RAM = nullptr; };
+static SMemory Memory;
+static uint8 *g_mem_ptr = nullptr;
+static int g_draw_line_calls = 0;
+static uint8 *S9xGetMemPointer(uint32) { return g_mem_ptr; }
+static void C4DrawLine(int32, int32, int16, int32, int32, int16, uint8) { g_draw_line_calls++; }
+static void S9xC4ProcessSprites() {}
+static void C4TransfWireFrame2() {}
+static void C4Op1F() {}
+static void C4Op0D() {}
+static int16 C4CosTable[512] = {}, C4SinTable[512] = {};
+static uint8 C4TestPattern[0x100] = {};
+static int16 C41FXVal = 0, C41FYVal = 0, C41FDistVal = 0, C41FDist = 0, C41FAngleRes = 0;
+static int16 C4WFXVal = 0, C4WFYVal = 0, C4WFZVal = 0, C4WFX2Val = 0, C4WFY2Val = 0, C4WFDist = 0, C4WFScale = 0;
+#include "c4emu_sut.inc"
+} // namespace c4emu_sut
+
+static bool test_c4_wireframe_terminates_on_all_ff() {
+    using namespace c4emu_sut;
+    uint8 c4_ram[0x2000] = {};
+    Memory.C4RAM = c4_ram;
+    c4_ram[0x0295] = 3; // 3 lines
+    // All FF line records -> previously spun backward forever!
+    uint8 lines[15];
+    std::memset(lines, 0xff, sizeof(lines));
+    g_mem_ptr = lines;
+    g_draw_line_calls = 0;
+    C4DrawWireFrame();
+    if (g_draw_line_calls != 0) return false;
+    // Also NULL pointer from S9xGetMemPointer must return safely.
+    g_mem_ptr = nullptr;
+    C4DrawWireFrame();
+    return g_draw_line_calls == 0;
+}
+
+static bool test_s9xsetc4_clamps_c4ram_and_guards_null() {
+    using namespace c4emu_sut;
+    uint8 c4_buf[0x2000 + 64];
+    std::memset(c4_buf, 0xAA, sizeof(c4_buf));
+    Memory.C4RAM = c4_buf;
+
+    // Request copy starting at 0x1ff0 with length 0x0100 -> must clamp to 0x10 bytes.
+    WRITE_WORD(c4_buf + 0x1f45, 0x6000 + 0x1ff0);
+    WRITE_WORD(c4_buf + 0x1f43, 0x0100);
+    uint8 src[0x100];
+    std::memset(src, 0x55, sizeof(src));
+    g_mem_ptr = src;
+    S9xSetC4(0, 0x7f47);
+    if (c4_buf[0x1ff0] != 0x55 || c4_buf[0x1fff] != 0x55) return false;
+    for (int i = 0x2000; i < 0x2000 + 64; i++) {
+        if (c4_buf[i] != 0xAA) return false;
+    }
+
+    // NULL src pointer must not crash or overwrite.
+    g_mem_ptr = nullptr;
+    c4_buf[0x1ff0] = 0x77;
+    S9xSetC4(0, 0x7f47);
+    return c4_buf[0x1ff0] == 0x77;
+}
+
+static bool test_c4_disintegrate_clamps_c4ram() {
+    using namespace c4emu_sut;
+    uint8 c4_buf[0x2000 + 64];
+    std::memset(c4_buf, 0xAA, sizeof(c4_buf));
+    Memory.C4RAM = c4_buf;
+    c4_buf[0x1f89] = 250; // width
+    c4_buf[0x1f8c] = 250; // height (250*250/2 = 31250 > 0x2000)
+    WRITE_WORD(c4_buf + 0x1f80, 125);
+    WRITE_WORD(c4_buf + 0x1f83, 125);
+    WRITE_WORD(c4_buf + 0x1f86, 0x0100);
+    WRITE_WORD(c4_buf + 0x1f8f, 0x0100);
+    C4SprDisintegrate();
+    for (int i = 0x2000; i < 0x2000 + 64; i++) {
+        if (c4_buf[i] != 0xAA) return false;
+    }
+    return true;
+}
+
 int main() {
     RUN_TEST(test_mainloop_syncs_pcw_when_pcbase_valid);
     RUN_TEST(test_mainloop_guards_null_pcbase);
@@ -310,6 +395,9 @@ int main() {
     RUN_TEST(test_setpcbase_spc7110_updates_pc);
     RUN_TEST(test_setpcbase_c4_guards_null_base);
     RUN_TEST(test_c4op0d_handles_zero_vector);
+    RUN_TEST(test_c4_wireframe_terminates_on_all_ff);
+    RUN_TEST(test_s9xsetc4_clamps_c4ram_and_guards_null);
+    RUN_TEST(test_c4_disintegrate_clamps_c4ram);
     std::printf("Total: %d passed, %d failed\n", g_tests_run - g_tests_failed, g_tests_failed);
     return g_tests_failed ? 1 : 0;
 }

@@ -85,6 +85,14 @@ def generate_extracted_headers(out_dir: Path) -> None:
     c4_op0d = extract_c_function(c4_src, r"void\s+C4Op0D\s*\(\s*void\s*\)\s*\{")
     (out_dir / "c4_sut.inc").write_text(c4_op0d + "\n", encoding="utf-8")
 
+    c4emu_src = (ROOT / "c4emu.cpp").read_text(encoding="utf-8", errors="replace")
+    c4_wire = extract_c_function(c4emu_src, r"static\s+void\s+C4DrawWireFrame\s*\(\s*void\s*\)\s*\{")
+    c4_disint = extract_c_function(c4emu_src, r"static\s+void\s+C4SprDisintegrate\s*\(\s*\)\s*\{")
+    c4_set = extract_c_function(c4emu_src, r"void\s+S9xSetC4\s*\([^)]*\)\s*\{")
+    (out_dir / "c4emu_sut.inc").write_text(
+        c4_wire + "\n\n" + c4_disint + "\n\n" + c4_set + "\n", encoding="utf-8"
+    )
+
 
 def main() -> int:
     ran = 0

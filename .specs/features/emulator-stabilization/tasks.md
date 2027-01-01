@@ -470,9 +470,11 @@ T41 → T42 → T43 → T44 → T45
 
 **Done when**:
 
-- [ ] `C4DrawWireFrame` testa `tmp` com limite inferior seguro e termina sempre
-- [ ] Todas as escritas/cópias em `Memory.C4RAM` respeitam `0x2000` bytes e checam `S9xGetMemPointer(...) != NULL`
-- [ ] Testes unitários em `tests/test_core_regressions.cpp` cobrem `C4DrawWireFrame` com `0xff,0xff` e clamping de `C4RAM` (3 novos testes passam)
+- [x] `C4DrawWireFrame` testa `tmp` com limite inferior seguro e termina sempre
+- [x] Todas as escritas/cópias em `Memory.C4RAM` respeitam `0x2000` bytes e checam `S9xGetMemPointer(...) != NULL`
+- [x] Testes unitários em `tests/test_core_regressions.cpp` cobrem `C4DrawWireFrame` com `0xff,0xff` e clamping de `C4RAM` (3 novos testes passam)
+
+**Status**: Done (verificado: `tests/run_host_tests.py` 16 passed, 0 failed; `c4emu.o` compilado em `pspdev/pspdev:latest` sem erros nem warnings)
 
 **Tests**: unit
 **Gate**: Quick

@@ -253,6 +253,7 @@ static uint8 C4TestPattern [12 * 4] =
 
 
 static void C4ConvOAM(void){
+    if(Memory.C4RAM[0x626]>=128) return;
     uint8 *OAMptr=Memory.C4RAM+(Memory.C4RAM[0x626]<<2);
     for(uint8 *i=Memory.C4RAM+0x1fd; i>OAMptr; i-=4){
         // Clear OAM-to-be
@@ -288,6 +289,7 @@ static void C4ConvOAM(void){
                 SprAttr=srcptr[4] | srcptr[0x06]; // XXX: mask bits?
 
                 uint8 *sprptr=S9xGetMemPointer(READ_3WORD(srcptr+7));
+                if(!sprptr) continue;
                 if(*sprptr!=0){
                     int16 X, Y;
                     for(int SprCnt=*sprptr++; SprCnt>0 && SprCount>0; SprCnt--, sprptr+=4){
@@ -388,7 +390,9 @@ static void C4DoScaleRotate(int row_padding){
 //    printf("        [%10g %10g]  [%04x %04x]\n", C/4096.0, D/4096.0, C&0xffff, D&0xffff);
 
     // Clear the output RAM
-    memset(Memory.C4RAM, 0, (w+row_padding/4)*h/2);
+    size_t clear_len = (size_t)(w+row_padding/4)*h/2;
+    if(clear_len > 0x2000) clear_len = 0x2000;
+    memset(Memory.C4RAM, 0, clear_len);
 
     int32 Cx=(int16)READ_WORD(Memory.C4RAM+0x1f83);
     int32 Cy=(int16)READ_WORD(Memory.C4RAM+0x1f86);
@@ -418,15 +422,22 @@ static void C4DoScaleRotate(int row_padding){
                 byte=0;
             } else {
                 uint32 addr=(Y>>12)*w+(X>>12);
-                byte=Memory.C4RAM[0x600+(addr>>1)];
-                if(addr&1) byte>>=4;
+                uint32 src_idx=0x600+(addr>>1);
+                if(src_idx<0x2000){
+                    byte=Memory.C4RAM[src_idx];
+                    if(addr&1) byte>>=4;
+                } else {
+                    byte=0;
+                }
             }
 
             // De-bitplanify
-            if(byte&1) Memory.C4RAM[outidx]|=bit;
-            if(byte&2) Memory.C4RAM[outidx+1]|=bit;
-            if(byte&4) Memory.C4RAM[outidx+16]|=bit;
-            if(byte&8) Memory.C4RAM[outidx+17]|=bit;
+            if(outidx>=0 && outidx+17<0x2000){
+                if(byte&1) Memory.C4RAM[outidx]|=bit;
+                if(byte&2) Memory.C4RAM[outidx+1]|=bit;
+                if(byte&4) Memory.C4RAM[outidx+16]|=bit;
+                if(byte&8) Memory.C4RAM[outidx+17]|=bit;
+            }
 
             bit>>=1;
             if(bit==0){
@@ -499,6 +510,8 @@ static void C4DrawLine(int32 X1, int32 Y1, int16 Z1,
 static void C4DrawWireFrame(void)
 {
     uint8 *line=S9xGetMemPointer(READ_3WORD(Memory.C4RAM+0x1f80));
+    if(!line) return;
+    uint8 *line_base=line;
     uint8 *point1, *point2;
     int16 X1, Y1, Z1;
     int16 X2, Y2, Z2;
@@ -512,12 +525,14 @@ static void C4DrawWireFrame(void)
     for(int i=Memory.C4RAM[0x0295]; i>0; i--, line+=5){
         if(line[0]==0xff && line[1]==0xff){
             uint8 *tmp=line-5;
-            while(line[2]==0xff && line[3]==0xff) tmp-=5;
+            while(tmp>=line_base && tmp[2]==0xff && tmp[3]==0xff) tmp-=5;
+            if(tmp<line_base) continue;
             point1=S9xGetMemPointer((Memory.C4RAM[0x1f82]<<16) | (tmp[2]<<8) | tmp[3]);
         } else {
             point1=S9xGetMemPointer((Memory.C4RAM[0x1f82]<<16) | (line[0]<<8) | line[1]);
         }
         point2=S9xGetMemPointer((Memory.C4RAM[0x1f82]<<16) | (line[2]<<8) | line[3]);
+        if(!point1 || !point2) continue;
 
         X1=(point1[0]<<8) | point1[1];
         Y1=(point1[2]<<8) | point1[3];
@@ -543,7 +558,7 @@ static void C4TransformLines(void){
     // transform vertices
     uint8 *ptr=Memory.C4RAM;
 	{
-		for(int i=READ_WORD(Memory.C4RAM+0x1f80); i>0; i--, ptr+=0x10)
+		for(int i=READ_WORD(Memory.C4RAM+0x1f80); i>0 && ptr+10<Memory.C4RAM+0x2000; i--, ptr+=0x10)
 		{
 			C4WFXVal=READ_WORD(ptr+1);
 	        C4WFYVal=READ_WORD(ptr+5);
@@ -565,7 +580,7 @@ static void C4TransformLines(void){
     ptr=Memory.C4RAM+0xb02;
     uint8 *ptr2=Memory.C4RAM;
 	{
-	    for(int i=READ_WORD(Memory.C4RAM+0xb00); i>0; i--, ptr+=2, ptr2+=8)
+	    for(int i=READ_WORD(Memory.C4RAM+0xb00); i>0 && ptr+1<Memory.C4RAM+0x2000 && ptr2+0x606<Memory.C4RAM+0x2000; i--, ptr+=2, ptr2+=8)
 		{
 		    C4WFXVal=READ_WORD(Memory.C4RAM+(ptr[0]<<4)+1);
 			C4WFYVal=READ_WORD(Memory.C4RAM+(ptr[0]<<4)+5);
@@ -662,21 +677,25 @@ static void C4SprDisintegrate()
     StartY=-Cy*scaleY+(Cy<<8);
     src=Memory.C4RAM+0x600;
 
-    memset(Memory.C4RAM, 0, width*height/2);
+    size_t clear_len = (size_t)width*height/2;
+    if(clear_len > 0x2000) clear_len = 0x2000;
+    memset(Memory.C4RAM, 0, clear_len);
     
     for(uint32 y=StartY, i=0; i<height; i++, y+=scaleY)
 	{
         for(uint32 x=StartX, j=0; j<width; j++, x+=scaleX)
 		{
-            if((x>>8)<width && (y>>8)<height && (y>>8)*width+(x>>8)<0x2000)
+            if(src < Memory.C4RAM+0x2000 && (x>>8)<width && (y>>8)<height && (y>>8)*width+(x>>8)<0x2000)
 			{
                 uint8 pixel=(j&1)?(*src>>4):*src;
                 int idx=(y>>11)*width*4+(x>>11)*32+((y>>8)&7)*2;
-                uint8 mask=0x80>>((x>>8)&7);
-                if(pixel&1) Memory.C4RAM[idx]|=mask;
-                if(pixel&2) Memory.C4RAM[idx+1]|=mask;
-                if(pixel&4) Memory.C4RAM[idx+16]|=mask;
-                if(pixel&8) Memory.C4RAM[idx+17]|=mask;
+                if(idx>=0 && idx+17<0x2000){
+                    uint8 mask=0x80>>((x>>8)&7);
+                    if(pixel&1) Memory.C4RAM[idx]|=mask;
+                    if(pixel&2) Memory.C4RAM[idx+1]|=mask;
+                    if(pixel&4) Memory.C4RAM[idx+16]|=mask;
+                    if(pixel&8) Memory.C4RAM[idx+17]|=mask;
+                }
             }
             if(j&1) src++;
         }
@@ -1001,8 +1020,13 @@ void S9xSetC4 (uint8 byte, uint16 Address)
         if(byte != 0) printf("C4 load: non-0 written to $7f47! Wrote %02x\n", byte);
         if(READ_WORD(Memory.C4RAM+0x1f45) < 0x6000 || (READ_WORD(Memory.C4RAM+0x1f45) + READ_WORD(Memory.C4RAM+0x1f43)) > 0x6c00) printf("C4 load: Dest unusual! It's %04x\n", READ_WORD(Memory.C4RAM+0x1f45));
 #endif
-        memmove(Memory.C4RAM+(READ_WORD(Memory.C4RAM+0x1f45)&0x1fff), 
-                S9xGetMemPointer(READ_3WORD(Memory.C4RAM+0x1f40)),
-                READ_WORD(Memory.C4RAM+0x1f43));
+        uint32 dst_off = READ_WORD(Memory.C4RAM+0x1f45)&0x1fff;
+        uint32 len = READ_WORD(Memory.C4RAM+0x1f43);
+        uint8 *src = S9xGetMemPointer(READ_3WORD(Memory.C4RAM+0x1f40));
+        if(src && dst_off < 0x2000){
+            if(dst_off + len > 0x2000)
+                len = 0x2000 - dst_off;
+            memmove(Memory.C4RAM+dst_off, src, len);
+        }
     }
 }
