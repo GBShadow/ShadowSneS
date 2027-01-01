@@ -176,8 +176,48 @@ static bool test_apu_init_reset_deinit_lifecycle() {
     return g_live_allocs == 0;
 }
 
+// --- T19: spc700.h APU_EXECUTE2 volatile & bounded spin-wait ---
+namespace spc700_me_sut {
+static int32 Uncache_APU_Cycles = 0;
+static int apu_glob_cycles = 100;
+static int apu_glob_cycles_Main = 100;
+static int cpu_glob_cycles = 50;
+static int apu_event1_cpt1 = 0;
+static int apu_event1_cpt2 = 2;
+static int apu_event1[16] = {1, 2, 3, 4};
+static constexpr int APU_EVENT_MASK = 15;
+static inline void FLUSH_APU() {}
+
+#define ME_SOUND
+#define APU_EXECUTE2_MAX_SPIN 128
+// Pull only the ME_SOUND APU_EXECUTE2 macro definition directly from spc700.h
+#include "spc700_me_sut.inc"
+#undef ME_SOUND
+
+static void run_apu_execute2() {
+    APU_EXECUTE2();
+}
+} // namespace spc700_me_sut
+
+static bool test_apu_execute2_terminates_when_cycles_stalled() {
+    using namespace spc700_me_sut;
+    Uncache_APU_Cycles = 0;
+    apu_glob_cycles = 100;
+    apu_glob_cycles_Main = 100;
+    cpu_glob_cycles = 50;
+    apu_event1_cpt1 = 0;
+    apu_event1_cpt2 = 2;
+    apu_event1[0] = 77;
+    apu_event1[1] = 88;
+    // Previously spun forever when Uncache_APU_Cycles stayed <= apu_glob_cycles.
+    run_apu_execute2();
+    return cpu_glob_cycles == 0 && apu_glob_cycles == 50 &&
+           Uncache_APU_Cycles == -50 && apu_event1[0] == 0 && apu_event1[1] == 0;
+}
+
 int main() {
     RUN_TEST(test_apu_init_reset_deinit_lifecycle);
+    RUN_TEST(test_apu_execute2_terminates_when_cycles_stalled);
     std::printf("Total: %d passed, %d failed\n", g_tests_run - g_tests_failed, g_tests_failed);
     return g_tests_failed ? 1 : 0;
 }

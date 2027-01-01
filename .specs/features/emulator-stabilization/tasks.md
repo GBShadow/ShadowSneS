@@ -610,8 +610,10 @@ T41 → T42 → T43 → T44 → T45
 
 **Done when**:
 
-- [ ] Loop `APU_EXECUTE2` lê contador via `volatile` e possui limite finito de iterações
-- [ ] Teste unitário em `tests/test_io_audio_regressions.cpp` confirma terminação quando `APU_Cycles` não avança (1 novo teste passa)
+- [x] Loop `APU_EXECUTE2` lê contador via `volatile` e possui limite finito de iterações
+- [x] Teste unitário em `tests/test_io_audio_regressions.cpp` confirma terminação quando `APU_Cycles` não avança (1 novo teste passa)
+
+**Status**: Done (verificado: `tests/run_host_tests.py` 24 passed, 0 failed; `apu.o` e `cpuexec_opti.o` compilados com `ME_ACTIVE=1` em `pspdev/pspdev:latest` sem erros nem warnings)
 
 **Tests**: unit
 **Gate**: Quick

@@ -118,6 +118,11 @@ def generate_extracted_headers(out_dir: Path) -> None:
     dma_end = dma_src.index("#ifdef DEBUGGER", dma_start)
     (out_dir / "dma_guards_sut.inc").write_text(dma_src[dma_start:dma_end] + "\n", encoding="utf-8")
 
+    spc700_src = (ROOT / "spc700.h").read_text(encoding="utf-8", errors="replace")
+    me_start = spc700_src.index("#ifdef ME_SOUND")
+    me_end = spc700_src.index("#if 0", me_start)
+    (out_dir / "spc700_me_sut.inc").write_text(spc700_src[me_start:me_end] + "\n#endif\n", encoding="utf-8")
+
 
 def main() -> int:
     ran = 0

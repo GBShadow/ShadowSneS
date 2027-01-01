@@ -295,19 +295,20 @@ Uncache_APU_Cycles=APUPack.APU.Cycles; \
 }
 #endif
 #ifdef ME_SOUND
-#define APU_EXECUTE2() FLUSH_APU();if (Uncache_APU_Cycles<=(apu_glob_cycles)) {\
-int dummy=0;\
-for (;;) {\
-	if (Uncache_APU_Cycles>(apu_glob_cycles)) break; \
-	dummy=rand()+dummy;\
+#ifndef APU_EXECUTE2_MAX_SPIN
+#define APU_EXECUTE2_MAX_SPIN 1000000
+#endif
+#define APU_EXECUTE2() FLUSH_APU();if ((*(volatile int32 *)&(Uncache_APU_Cycles))<=(*(volatile int *)&(apu_glob_cycles))) {\
+for (int apu_spin_=0; apu_spin_<APU_EXECUTE2_MAX_SPIN; apu_spin_++) {\
+	if ((*(volatile int32 *)&(Uncache_APU_Cycles))>(*(volatile int *)&(apu_glob_cycles))) break; \
 }\
 apu_glob_cycles=apu_glob_cycles_Main-=cpu_glob_cycles;\
-Uncache_APU_Cycles-=cpu_glob_cycles;\
+(*(volatile int32 *)&(Uncache_APU_Cycles))-=cpu_glob_cycles;\
 cpu_glob_cycles=0;\
 	{\
 	int i,j;\
-		if ((i=apu_event1_cpt1)<(j=apu_event1_cpt2)) { \
-			for (;i<j;i++) apu_event1[i&APU_EVENT_MASK]=0;\
+		if ((i=(*(volatile int *)&(apu_event1_cpt1)))<(j=(*(volatile int *)&(apu_event1_cpt2)))) { \
+			for (;i<j;i++) (*(volatile int *)&(apu_event1[i&APU_EVENT_MASK]))=0;\
 		}\
 	}\
 }
