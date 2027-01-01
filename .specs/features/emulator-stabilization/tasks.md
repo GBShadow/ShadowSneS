@@ -189,7 +189,9 @@ T41 → T42 → T43 → T44 → T45
 
 **Done when**:
 
-- [ ] Conflito `conflicting declaration 'typedef unsigned int u32'` eliminado ao compilar `ospcmain.cpp`, `spc.cpp` e `os9xZ_openspc.cpp`
+- [x] Conflito `conflicting declaration 'typedef unsigned int u32'` eliminado ao compilar `ospcmain.cpp`, `spc.cpp` e `os9xZ_openspc.cpp`
+
+**Status**: Done (verificado: `psp/openspc++/ospcmain.o` e `psp/openspc++/spc.o` compilados em `pspdev/pspdev:latest` sem erros nem warnings)
 
 **Tests**: none
 **Gate**: Build
