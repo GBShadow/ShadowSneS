@@ -748,8 +748,10 @@ T41 → T42 → T43 → T44 → T45
 
 **Done when**:
 
-- [ ] `cppcheck` reporta `0` `nullPointerOutOfMemory` em `unzip.c`
-- [ ] Testes unitários em `tests/test_io_audio_regressions.cpp` compilando/exercitando `unzip.c` cobrem extra field > `len`, ZIP truncado (sem loop infinito), filename longo sem overflow e `szComment == NULL` (4 novos testes passam)
+- [x] `cppcheck` reporta `0` `nullPointerOutOfMemory` em `unzip.c`
+- [x] Testes unitários em `tests/test_io_audio_regressions.cpp` compilando/exercitando `unzip.c` cobrem extra field > `len`, ZIP truncado (sem loop infinito), filename longo sem overflow e `szComment == NULL` (4 novos testes passam)
+
+**Status**: Done (verificado: `tests/run_host_tests.py` 37 passed, 0 failed; `cppcheck` 0 `nullPointerOutOfMemory` em `unzip.c`; `unzip.o` compilado em `pspdev/pspdev:latest` sem erros)
 
 **Tests**: unit
 **Gate**: Build

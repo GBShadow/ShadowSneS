@@ -427,6 +427,11 @@ extern unzFile ZEXPORT unzOpen (path)
 	
 
 	s=(unz_s*)ALLOC(sizeof(unz_s));
+	if (s==NULL)
+	{
+		fclose(fin);
+		return NULL;
+	}
 	*s=us;
 	unzGoToFirstFile((unzFile)s);	
 	return (unzFile)s;	
@@ -599,10 +604,15 @@ local int unzlocal_GetCurrentFileInfoInternal (file,
 			*(szFileName+file_info.size_filename)='\0';
 			uSizeRead = file_info.size_filename;
 		}
+		else if (fileNameBufferSize>0)
+		{
+			uSizeRead = fileNameBufferSize - 1;
+			*(szFileName+uSizeRead)='\0';
+		}
 		else
-			uSizeRead = fileNameBufferSize;
+			uSizeRead = 0;
 
-		if ((file_info.size_filename>0) && (fileNameBufferSize>0))
+		if ((uSizeRead>0) && (fileNameBufferSize>0))
 			if (fread(szFileName,(uInt)uSizeRead,1,s->file)!=1)
 				err=UNZ_ERRNO;
 		lSeek -= uSizeRead;
@@ -641,7 +651,13 @@ local int unzlocal_GetCurrentFileInfoInternal (file,
 			*(szComment+file_info.size_file_comment)='\0';
 			uSizeRead = file_info.size_file_comment;
 		}
-		else uSizeRead = commentBufferSize;
+		else if (commentBufferSize>0)
+		{
+			uSizeRead = commentBufferSize - 1;
+			*(szComment+uSizeRead)='\0';
+		}
+		else
+			uSizeRead = 0;
 
 		if (lSeek!=0)
 		{
@@ -650,7 +666,7 @@ local int unzlocal_GetCurrentFileInfoInternal (file,
 			else
 				err=UNZ_ERRNO;
 		}
-		if ((file_info.size_file_comment>0) && (commentBufferSize>0))
+		if ((uSizeRead>0) && (commentBufferSize>0))
 			if (fread(szComment,(uInt)uSizeRead,1,s->file)!=1)
 				err=UNZ_ERRNO;
 		lSeek+=file_info.size_file_comment - uSizeRead;
@@ -785,9 +801,12 @@ extern int ZEXPORT unzLocateFile (file, szFileName, iCaseSensitivity)
 	while (err == UNZ_OK)
 	{
 		char szCurrentFileName[UNZ_MAXFILENAMEINZIP+1];
-		unzGetCurrentFileInfo(file,NULL,
+		err = unzGetCurrentFileInfo(file,NULL,
 								szCurrentFileName,sizeof(szCurrentFileName)-1,
 								NULL,0,NULL,0);
+		szCurrentFileName[UNZ_MAXFILENAMEINZIP]='\0';
+		if (err != UNZ_OK)
+			break;
 		if (unzStringFileNameCompare(szCurrentFileName,
 										szFileName,iCaseSensitivity)==0)
 			return UNZ_OK;
@@ -943,7 +962,11 @@ extern int ZEXPORT unzOpenCurrentFile (file)
 	
 	if ((s->cur_file_info.compression_method!=0) &&
         (s->cur_file_info.compression_method!=Z_DEFLATED))
-		err=UNZ_BADZIPFILE;
+	{
+		TRYFREE(pfile_in_zip_read_info->read_buffer);
+		TRYFREE(pfile_in_zip_read_info);
+		return UNZ_BADZIPFILE;
+	}
 	Store = s->cur_file_info.compression_method==0;
 
 	pfile_in_zip_read_info->crc32_wait=s->cur_file_info.crc;
@@ -964,6 +987,12 @@ extern int ZEXPORT unzOpenCurrentFile (file)
 	  err=inflateInit2(&pfile_in_zip_read_info->stream, -MAX_WBITS);
 	  if (err == Z_OK)
 	    pfile_in_zip_read_info->stream_initialised=1;
+	  else
+	  {
+	    TRYFREE(pfile_in_zip_read_info->read_buffer);
+	    TRYFREE(pfile_in_zip_read_info);
+	    return err;
+	  }
         /* windowBits is passed < 0 to tell that there is no zlib header.
          * Note that in this case inflate *requires* an extra "dummy" byte
          * after the compressed stream in order to complete decompression and
@@ -1075,6 +1104,11 @@ extern int ZEXPORT unzReadCurrentFile  (file, buf, len, func )
 				uDoCopy = pfile_in_zip_read_info->stream.avail_out ;
 			else
 				uDoCopy = pfile_in_zip_read_info->stream.avail_in ;
+			if (uDoCopy == 0)
+			{
+				err = UNZ_BADZIPFILE;
+				break;
+			}
 				
 			for (i=0;i<uDoCopy;i++)
 				*(pfile_in_zip_read_info->stream.next_out+i) =
@@ -1096,11 +1130,13 @@ extern int ZEXPORT unzReadCurrentFile  (file, buf, len, func )
 		else
 		{
 			uLong uTotalOutBefore,uTotalOutAfter;
+			uInt uAvailInBefore;
 			const Bytef *bufBefore;
 			uLong uOutThis;
 			int flush=Z_SYNC_FLUSH;
 
 			uTotalOutBefore = pfile_in_zip_read_info->stream.total_out;
+			uAvailInBefore = pfile_in_zip_read_info->stream.avail_in;
 			bufBefore = pfile_in_zip_read_info->stream.next_out;
 
 			/*
@@ -1128,6 +1164,11 @@ extern int ZEXPORT unzReadCurrentFile  (file, buf, len, func )
 				return (iRead==0) ? UNZ_EOF : iRead;
 			if (err!=Z_OK) 
 				break;
+			if ((uOutThis==0) && (pfile_in_zip_read_info->stream.avail_in==uAvailInBefore))
+			{
+				err = UNZ_BADZIPFILE;
+				break;
+			}
 		}
 	}
 	
@@ -1231,7 +1272,7 @@ extern int ZEXPORT unzGetLocalExtrafield (file,buf,len)
 			  pfile_in_zip_read_info->pos_local_extrafield,SEEK_SET)!=0)
 		return UNZ_ERRNO;
 
-	if (fread(buf,(uInt)size_to_read,1,pfile_in_zip_read_info->file)!=1)
+	if (fread(buf,(uInt)read_now,1,pfile_in_zip_read_info->file)!=1)
 		return UNZ_ERRNO;
 
 	return (int)read_now;
@@ -1290,13 +1331,18 @@ extern int ZEXPORT unzGetGlobalComment (file, szComment, uSizeBuf)
 {
 	unz_s* s;
 	uLong uReadThis ;
-	if (file==NULL)
+	if (file==NULL || szComment==NULL)
 		return UNZ_PARAMERROR;
 	s=(unz_s*)file;
+
+	if (uSizeBuf==0)
+		return 0;
 
 	uReadThis = uSizeBuf;
 	if (uReadThis>s->gi.size_comment)
 		uReadThis = s->gi.size_comment;
+	if (uReadThis>=uSizeBuf)
+		uReadThis = uSizeBuf - 1;
 
 	if (fseek(s->file,s->central_pos+22,SEEK_SET)!=0)
 		return UNZ_ERRNO;
@@ -1308,7 +1354,6 @@ extern int ZEXPORT unzGetGlobalComment (file, szComment, uSizeBuf)
 		return UNZ_ERRNO;
     }
 
-	if ((szComment != NULL) && (uSizeBuf > s->gi.size_comment))
-		*(szComment+s->gi.size_comment)='\0';
+	*(szComment+uReadThis)='\0';
 	return (int)uReadThis;
 }

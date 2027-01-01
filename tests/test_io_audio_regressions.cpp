@@ -2,6 +2,12 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <string>
+#include <vector>
+
+extern "C" {
+#include "unzip.h"
+}
 
 typedef uint8_t uint8;
 typedef uint16_t uint16;
@@ -475,6 +481,168 @@ static bool test_openspc_id666_parses_playtime_and_fadetime() {
     return ok;
 }
 
+// --- T24: unzip.c real archive regression tests ---
+namespace unzip_sut {
+static void push_u16(std::vector<uint8> &out, uint16 v) {
+    out.push_back(static_cast<uint8>(v & 0xff));
+    out.push_back(static_cast<uint8>((v >> 8) & 0xff));
+}
+static void push_u32(std::vector<uint8> &out, uint32 v) {
+    out.push_back(static_cast<uint8>(v & 0xff));
+    out.push_back(static_cast<uint8>((v >> 8) & 0xff));
+    out.push_back(static_cast<uint8>((v >> 16) & 0xff));
+    out.push_back(static_cast<uint8>((v >> 24) & 0xff));
+}
+static std::string write_temp_zip(const char *tag, uint16 method,
+                                  const std::string &filename,
+                                  const std::vector<uint8> &extra,
+                                  const std::vector<uint8> &data,
+                                  uint32 uncompressed_size,
+                                  const std::string &comment) {
+    std::vector<uint8> z;
+    // Local file header (30 bytes + filename + extra + data)
+    push_u32(z, 0x04034b50);
+    push_u16(z, 20);
+    push_u16(z, 0);
+    push_u16(z, method);
+    push_u16(z, 0); push_u16(z, 0);
+    push_u32(z, 0);
+    push_u32(z, static_cast<uint32>(data.size()));
+    push_u32(z, uncompressed_size);
+    push_u16(z, static_cast<uint16>(filename.size()));
+    push_u16(z, static_cast<uint16>(extra.size()));
+    z.insert(z.end(), filename.begin(), filename.end());
+    z.insert(z.end(), extra.begin(), extra.end());
+    z.insert(z.end(), data.begin(), data.end());
+
+    uint32 cd_offset = static_cast<uint32>(z.size());
+    // Central directory header (46 bytes + filename)
+    push_u32(z, 0x02014b50);
+    push_u16(z, 20); push_u16(z, 20);
+    push_u16(z, 0);
+    push_u16(z, method);
+    push_u16(z, 0); push_u16(z, 0);
+    push_u32(z, 0);
+    push_u32(z, static_cast<uint32>(data.size()));
+    push_u32(z, uncompressed_size);
+    push_u16(z, static_cast<uint16>(filename.size()));
+    push_u16(z, 0);
+    push_u16(z, 0);
+    push_u16(z, 0);
+    push_u16(z, 0);
+    push_u32(z, 0);
+    push_u32(z, 0);
+    z.insert(z.end(), filename.begin(), filename.end());
+
+    uint32 cd_size = static_cast<uint32>(z.size()) - cd_offset;
+    // End of central directory record (22 bytes + comment)
+    push_u32(z, 0x06054b50);
+    push_u16(z, 0); push_u16(z, 0);
+    push_u16(z, 1); push_u16(z, 1);
+    push_u32(z, cd_size);
+    push_u32(z, cd_offset);
+    push_u16(z, static_cast<uint16>(comment.size()));
+    z.insert(z.end(), comment.begin(), comment.end());
+
+    const char *tmp = std::getenv("TEMP");
+    std::string path = std::string(tmp ? tmp : ".") + "/shadowsnes_" + tag + ".zip";
+    FILE *f = std::fopen(path.c_str(), "wb");
+    if (!f) return "";
+    std::fwrite(z.data(), 1, z.size(), f);
+    std::fclose(f);
+    return path;
+}
+} // namespace unzip_sut
+
+static bool test_unzip_local_extrafield_clamps_to_len() {
+    std::vector<uint8> extra(40, 0x33);
+    std::string path = unzip_sut::write_temp_zip("extra", 0, "a.bin", extra, {'x'}, 1, "");
+    if (path.empty()) return false;
+    unzFile uf = unzOpen(path.c_str());
+    bool ok = false;
+    if (uf && unzOpenCurrentFile(uf) == UNZ_OK) {
+        uint8 buf[64];
+        std::memset(buf, 0xAA, sizeof(buf));
+        int got = unzGetLocalExtrafield(uf, buf, 8);
+        ok = (got == 8 && buf[0] == 0x33 && buf[7] == 0x33);
+        for (int i = 8; i < 64; i++) {
+            if (buf[i] != 0xAA) ok = false;
+        }
+        unzCloseCurrentFile(uf);
+    }
+    if (uf) unzClose(uf);
+    std::remove(path.c_str());
+    return ok;
+}
+
+static bool test_unzip_truncated_entry_returns_error() {
+    // 1. Stored entry with 0 compressed bytes but claims 100 uncompressed bytes.
+    std::string p1 = unzip_sut::write_temp_zip("trunc_store", 0, "s.bin", {}, {}, 100, "");
+    // 2. Deflated entry with truncated stream.
+    std::string p2 = unzip_sut::write_temp_zip("trunc_deflate", Z_DEFLATED, "d.bin", {}, {0x00}, 100, "");
+    if (p1.empty() || p2.empty()) return false;
+
+    uint8 out[128] = {};
+    int r1 = 0, r2 = 0;
+    if (unzFile uf = unzOpen(p1.c_str())) {
+        if (unzOpenCurrentFile(uf) == UNZ_OK) {
+            r1 = unzReadCurrentFile(uf, out, sizeof(out), nullptr);
+            unzCloseCurrentFile(uf);
+        }
+        unzClose(uf);
+    }
+    if (unzFile uf = unzOpen(p2.c_str())) {
+        if (unzOpenCurrentFile(uf) == UNZ_OK) {
+            r2 = unzReadCurrentFile(uf, out, sizeof(out), nullptr);
+            unzCloseCurrentFile(uf);
+        }
+        unzClose(uf);
+    }
+    std::remove(p1.c_str());
+    std::remove(p2.c_str());
+    return r1 < 0 && r2 < 0;
+}
+
+static bool test_unzip_long_filename_nul_terminated() {
+    std::string long_name(40, 'Z');
+    std::string path = unzip_sut::write_temp_zip("longname", 0, long_name, {}, {'x'}, 1, "");
+    if (path.empty()) return false;
+    unzFile uf = unzOpen(path.c_str());
+    bool ok = false;
+    if (uf) {
+        char buf[32];
+        std::memset(buf, 0xAA, sizeof(buf));
+        unz_file_info info;
+        if (unzGetCurrentFileInfo(uf, &info, buf, 12, nullptr, 0, nullptr, 0) == UNZ_OK) {
+            ok = (buf[10] == 'Z' && buf[11] == '\0');
+            for (int i = 12; i < 32; i++) {
+                if (static_cast<uint8>(buf[i]) != 0xAA) ok = false;
+            }
+        }
+        unzClose(uf);
+    }
+    std::remove(path.c_str());
+    return ok;
+}
+
+static bool test_unzip_global_comment_null_and_terminated() {
+    std::string path = unzip_sut::write_temp_zip("comment", 0, "c.bin", {}, {'x'}, 1, "HELLO");
+    if (path.empty()) return false;
+    unzFile uf = unzOpen(path.c_str());
+    bool ok = false;
+    if (uf) {
+        int r_null = unzGetGlobalComment(uf, nullptr, 16);
+        char buf[16];
+        std::memset(buf, 0xAA, sizeof(buf));
+        int r_exact = unzGetGlobalComment(uf, buf, 5); // exact length => 4 chars + NUL
+        ok = (r_null == UNZ_PARAMERROR && r_exact == 4 &&
+              std::strcmp(buf, "HELL") == 0 && static_cast<uint8>(buf[5]) == 0xAA);
+        unzClose(uf);
+    }
+    std::remove(path.c_str());
+    return ok;
+}
+
 int main() {
     RUN_TEST(test_apu_init_reset_deinit_lifecycle);
     RUN_TEST(test_apu_execute2_terminates_when_cycles_stalled);
@@ -487,6 +655,10 @@ int main() {
     RUN_TEST(test_openspc_spc_f6_does_not_fall_through_to_f7);
     RUN_TEST(test_openspc_binary_id666_returns_null);
     RUN_TEST(test_openspc_id666_parses_playtime_and_fadetime);
+    RUN_TEST(test_unzip_local_extrafield_clamps_to_len);
+    RUN_TEST(test_unzip_truncated_entry_returns_error);
+    RUN_TEST(test_unzip_long_filename_nul_terminated);
+    RUN_TEST(test_unzip_global_comment_null_and_terminated);
     std::printf("Total: %d passed, %d failed\n", g_tests_run - g_tests_failed, g_tests_failed);
     return g_tests_failed ? 1 : 0;
 }

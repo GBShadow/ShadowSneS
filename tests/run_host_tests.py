@@ -150,12 +150,46 @@ def generate_extracted_headers(out_dir: Path) -> None:
     (out_dir / "openspc_id666_sut.inc").write_text(get_id666_fn + "\n", encoding="utf-8")
 
 
+def build_unzip_objects(out_dir: Path) -> list[str]:
+    """Compile real unzip.c and minimal zlib objects for host testing."""
+    c_sources = [
+        ROOT / "unzip.c",
+        ROOT / "zlib" / "adler32.c",
+        ROOT / "zlib" / "crc32.c",
+        ROOT / "zlib" / "inffast.c",
+        ROOT / "zlib" / "inflate.c",
+        ROOT / "zlib" / "inftrees.c",
+        ROOT / "zlib" / "zutil.c",
+    ]
+    objs: list[str] = []
+    for c_src in c_sources:
+        obj = out_dir / (c_src.stem + ".o")
+        cmd = [
+            "gcc",
+            "-std=gnu89",
+            "-O2",
+            "-w",
+            f"-I{ROOT}",
+            f"-I{ROOT / 'zlib'}",
+            "-c",
+            str(c_src),
+            "-o",
+            str(obj),
+        ]
+        res = subprocess.run(cmd, cwd=ROOT)
+        if res.returncode != 0:
+            raise RuntimeError(f"Failed compiling {c_src}")
+        objs.append(str(obj))
+    return objs
+
+
 def main() -> int:
     ran = 0
     failed = 0
     with tempfile.TemporaryDirectory(prefix="shadowsnes_tests_") as tmp:
         gen_dir = Path(tmp)
         generate_extracted_headers(gen_dir)
+        unzip_objs = build_unzip_objects(gen_dir)
 
         for name in SUITES:
             src = TESTS_DIR / name
@@ -169,11 +203,13 @@ def main() -> int:
                 "-Wall",
                 "-Wextra",
                 f"-I{ROOT}",
+                f"-I{ROOT / 'zlib'}",
                 f"-I{gen_dir}",
                 str(src),
-                "-o",
-                str(exe),
             ]
+            if name == "test_io_audio_regressions.cpp":
+                compile_cmd.extend(unzip_objs)
+            compile_cmd.extend(["-o", str(exe)])
             print(f"[build] {' '.join(compile_cmd)}")
             res = subprocess.run(compile_cmd, cwd=ROOT)
             if res.returncode != 0:
