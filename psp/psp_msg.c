@@ -54,7 +54,7 @@ const char *s9xTYL_msg_ml[MSG_TOTAL_LANG][MSG_TOTAL_ENTRIES] = {
 #else
 		[FILER_HELP_WINDOW3] = "Press L+R to exit.",
 #endif
-		[FILER_HELP_WINDOW4 = "Press R to switch USB on/off.",
+		[FILER_HELP_WINDOW4] = "Press R to switch USB on/off.",
 #endif
 
 
@@ -833,7 +833,7 @@ const char *s9xTYL_msg_ml[MSG_TOTAL_LANG][MSG_TOTAL_ENTRIES] = {
 #else
 		[FILER_HELP_WINDOW3] = "按L+R鍵退出",
 #endif
-		[FILER_HELP_WINDOW4 = "按R鍵連接/断開USB",
+		[FILER_HELP_WINDOW4] = "按R鍵連接/断開USB",
 #endif
 
 

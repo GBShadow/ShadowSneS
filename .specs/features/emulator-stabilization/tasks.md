@@ -215,8 +215,10 @@ T41 → T42 → T43 → T44 → T45
 
 **Done when**:
 
-- [ ] `psp/psp_msg.c:57` e `psp/psp_msg.c:836` possuem `[FILER_HELP_WINDOW4] =`
-- [ ] Compilação de `psp/psp_msg.c` com `-UFW3X` passa sem erros
+- [x] `psp/psp_msg.c:57` e `psp/psp_msg.c:836` possuem `[FILER_HELP_WINDOW4] =`
+- [x] Compilação de `psp/psp_msg.c` com `-UFW3X` passa sem erros
+
+**Status**: Done (verificado: `psp/psp_msg.o` compilado com `-DFW3X` e `-UFW3X` sem erros/warnings; bytes Shift-JIS preservados)
 
 **Tests**: none
 **Gate**: Build
