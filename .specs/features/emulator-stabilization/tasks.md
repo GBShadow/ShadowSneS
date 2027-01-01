@@ -1084,10 +1084,12 @@ T41 → T42 → T43 → T44 → T45
 
 **Done when**:
 
-- [ ] Loops de fallback Mode 3/4 avançam `src` e `dst` por scanline
-- [ ] `GPUPack.GFX.Delta` restaurado após renderização software
-- [ ] `LineData` nunca acessado em índice `>= 240`
-- [ ] Teste unitário de cópia por scanline e clamp `LineData` em `tests/test_psp_ui_regressions.cpp` (2 novos testes passam)
+- [x] Loops de fallback Mode 3/4 avançam `src` e `dst` por scanline
+- [x] `GPUPack.GFX.Delta` restaurado após renderização software
+- [x] `LineData` nunca acessado em índice `>= 240`
+- [x] Teste unitário de cópia por scanline e clamp `LineData` em `tests/test_psp_ui_regressions.cpp` (2 novos testes passam)
+
+**Status**: Done (verificado: `tests/run_host_tests.py` 60 passed, 0 failed; `gfx.o` compilado em `pspdev/pspdev:latest` sem erros nem warnings novos)
 
 **Tests**: unit
 **Gate**: Quick

@@ -633,6 +633,39 @@ static bool test_blitter_center_offset_no_underflow() {
     return blitter_center_offset(272, 224) == 24;
 }
 
+// --- T36: gfx.cpp scanline copy loop and LineData clamp ---
+namespace gfx_sut {
+typedef unsigned char uint8;
+typedef unsigned int uint32;
+static void __memcpy4a(unsigned long *dst, unsigned long *src, unsigned int words) {
+    std::memcpy(dst, src, words * 4);
+}
+#include "gfx_sut.inc"
+} // namespace gfx_sut
+
+static bool test_gfx_clamp_line_index_bounds() {
+    using namespace gfx_sut;
+    if (gfx_clamp_line_index(-5) != 0) return false;
+    if (gfx_clamp_line_index(0) != 0) return false;
+    if (gfx_clamp_line_index(239) != 239) return false;
+    if (gfx_clamp_line_index(240) != 239) return false;
+    return gfx_clamp_line_index(300) == 239;
+}
+
+static bool test_gfx_copy_scanlines_advances_src_and_dst() {
+    using namespace gfx_sut;
+    uint8 src[3 * 16] = {};
+    uint8 dst[3 * 8] = {};
+    // Distinct 8-byte payload per row with src_pitch=16, dst_pitch=8.
+    std::memset(src + 0 * 16, 0x11, 8);
+    std::memset(src + 1 * 16, 0x22, 8);
+    std::memset(src + 2 * 16, 0x33, 8);
+    gfx_copy_scanlines_u32(dst, 8, src, 16, 3, 8);
+    return dst[0] == 0x11 && dst[7] == 0x11 &&
+           dst[8] == 0x22 && dst[15] == 0x22 &&
+           dst[16] == 0x33 && dst[23] == 0x33;
+}
+
 int main() {
     RUN_TEST(test_loadfname_without_extension_does_not_crash);
     RUN_TEST(test_getstate_closes_only_when_open_succeeds);
@@ -656,6 +689,8 @@ int main() {
     RUN_TEST(test_jpeg_row_index_starts_at_zero_no_shift);
     RUN_TEST(test_jpeg_copy_scanline_grayscale_no_oob);
     RUN_TEST(test_blitter_center_offset_no_underflow);
+    RUN_TEST(test_gfx_clamp_line_index_bounds);
+    RUN_TEST(test_gfx_copy_scanlines_advances_src_and_dst);
     std::printf("Total: %d passed, %d failed\n", g_tests_run - g_tests_failed, g_tests_failed);
     return g_tests_failed ? 1 : 0;
 }

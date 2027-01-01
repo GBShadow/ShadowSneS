@@ -220,7 +220,7 @@ Todas as ambiguidades de escopo e trade-offs estão registradas abaixo (o usuár
 | AV-02 | P1: Segurança de ZIP, Cheats, OpenSPC++ e Som | T25, T26 | Verified |
 | AV-03 | P1: Segurança de ZIP, Cheats, OpenSPC++ e Som | T21, T22, T23 | Verified |
 | AV-04 | P1: Segurança de ZIP, Cheats, OpenSPC++ e Som | T9, T20 | Verified |
-| AV-05 | P2: Estabilidade de Adhoc, PRXs, Blitter, Menu e Gráficos | Design | Pending |
+| AV-05 | P2: Estabilidade de Adhoc, PRXs, Blitter, Menu e Gráficos | T36 | Implementing |
 | AV-06 | P2: Estabilidade de Adhoc, PRXs, Blitter, Menu e Gráficos | Design | Pending |
 | QA-01 | P1: Gate Estático `cppcheck` e Regressão Automatizada | T21, T33 | Implementing |
 | QA-02 | P1: Gate Estático `cppcheck` e Regressão Automatizada | Design | Pending |

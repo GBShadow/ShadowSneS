@@ -90,6 +90,23 @@ inline void asmClearScreenFast8(uint8 *scr,uint32 starty,uint32 endy,uint32 back
 
 }
 
+static inline uint32 gfx_clamp_line_index(int y)
+{
+	if (y < 0) return 0;
+	if (y >= 240) return 239;
+	return (uint32)y;
+}
+
+static void gfx_copy_scanlines_u32(uint8 *dst, uint32 dst_pitch, const uint8 *src, uint32 src_pitch, int count, uint32 row_bytes)
+{
+	uint32 words = row_bytes >> 2;
+	for (int y = 0; y < count; y++) {
+		__memcpy4a((long unsigned int *)dst, (long unsigned int *)src, words);
+		dst += dst_pitch;
+		src += src_pitch;
+	}
+}
+
 
 extern int os9x_ShowSub;
 extern int os9x_fastmode;
@@ -1499,12 +1516,12 @@ void DrawBackgroundMode5New (uint32 /* BGMODE */, uint32 bg, uint32 prio)
     for (int Y = GPUPack.GFX.StartY; Y <= endy; Y += Lines)
     {
 //	int y = IPPU.LatchedInterlace ? (Y >> 1) : Y;
-	int y = Y;
+	int y = (int)gfx_clamp_line_index(Y);
 	uint32 VOffset = LineData [y].BG[bg].VOffset;
 	uint32 HOffset = LineData [y].BG[bg].HOffset;
 	int VirtAlign = (Y + VOffset) & 7;
 	
-	for (Lines = 1; Lines < 8 - VirtAlign; Lines++)
+	for (Lines = 1; Lines < 8 - VirtAlign && (y + Lines) < 240; Lines++)
 	    if ((VOffset != LineData [y + Lines].BG[bg].VOffset) ||
 		(HOffset != LineData [y + Lines].BG[bg].HOffset))
 		break;
@@ -1851,13 +1868,14 @@ void DrawBackgroundNew (uint32 BGMode, uint32 bg, uint32 prio)
 
     for (uint32 Y = GPUPack.GFX.StartY; Y <= GPUPack.GFX.EndY; Y += Lines)
     {
-	uint32 VOffset = LineData [Y].BG[bg].VOffset;
-	uint32 HOffset = LineData [Y].BG[bg].HOffset;
+	uint32 clampedY = gfx_clamp_line_index((int)Y);
+	uint32 VOffset = LineData [clampedY].BG[bg].VOffset;
+	uint32 HOffset = LineData [clampedY].BG[bg].HOffset;
 	int VirtAlign = (Y + VOffset) & 7;
 
-	for (Lines = 1; Lines < 8 - VirtAlign; Lines++)
-	    if ((VOffset != LineData [Y + Lines].BG[bg].VOffset) ||
-		(HOffset != LineData [Y + Lines].BG[bg].HOffset))
+	for (Lines = 1; Lines < 8 - VirtAlign && (clampedY + Lines) < 240; Lines++)
+	    if ((VOffset != LineData [clampedY + Lines].BG[bg].VOffset) ||
+		(HOffset != LineData [clampedY + Lines].BG[bg].HOffset))
 		break;
 
 	if (Y + Lines > GPUPack.GFX.EndY)
@@ -2394,6 +2412,8 @@ void S9xUpdateScreen (){
 		orgS9xUpdateScreen();
 		// put back cache off and writeback Dcache
 		GPUPack.GFX.Screen = (uint8*)CACHE_OFF(GPUPack.GFX.Screen);
+		GPUPack.GFX.S = GPUPack.GFX.Screen;
+		GPUPack.GFX.Delta = (GPUPack.GFX.SubScreen - GPUPack.GFX.Screen) >> 1;
 		sceKernelDcacheWritebackInvalidateAll();
 		return;
   case 2:
@@ -2428,14 +2448,18 @@ void S9xUpdateScreen (){
 				dst=(u32*)(0x44000000+512*2*(272*swap_buf+starty ));
 				for (int y=endy-starty+1;y;y--,dst+=256/2) __memcpy4a((long unsigned int*)dst,(long unsigned int*)src,256*2/4);
 			} else*/ {
-				for (int y=endy-starty+1;y;y--)
-					__memcpy4a(
-						(long unsigned int*)(0x44000000+512*272*2*2+256*240*2+2*256*256*2+starty*256*2),
-						(long unsigned int*)(GPUPack.GFX.Screen+starty*GPUPack.GFX.Pitch2),
-						256*2/4);
+				gfx_copy_scanlines_u32(
+					(uint8*)(0x44000000+512*272*2*2+256*240*2+2*256*256*2+starty*256*2),
+					256*2,
+					GPUPack.GFX.Screen+starty*GPUPack.GFX.Pitch2,
+					GPUPack.GFX.Pitch2,
+					endy-starty+1,
+					256*2);
 			}
 			// put back cache off and writeback Dcache
 			GPUPack.GFX.Screen = (uint8*)CACHE_OFF(GPUPack.GFX.Screen);
+			GPUPack.GFX.S = GPUPack.GFX.Screen;
+			GPUPack.GFX.Delta = (GPUPack.GFX.SubScreen - GPUPack.GFX.Screen) >> 1;
 			//sceKernelDcacheWritebackInvalidateAll();
 			sceKernelDcacheWritebackAll();
 			//sceKernelDcacheWritebackInvalidateRange((void*)(0x04000000+2*512*272*2),256*240*2/*+3*256*256*2*/);
@@ -2465,6 +2489,7 @@ void S9xUpdateScreen (){
     // software rendering. so cache on!
 	GPUPack.GFX.Screen = (uint8*)CACHE_ON(GPUPack.GFX.Screen);
 	GPUPack.GFX.S = GPUPack.GFX.Screen;
+	GPUPack.GFX.Delta = (GPUPack.GFX.SubScreen - GPUPack.GFX.Screen) >> 1;
     
     os9x_SetTileRender(0);
     
@@ -2980,18 +3005,20 @@ PROF_END(11);
     
     IPPU.PreviousLine = IPPU.CurrentLine;
   if (os9x_softrendering==4){  
-		u32 *src,*dst;
-		src=(u32*)(GPUPack.GFX.Screen+starty*GPUPack.GFX.Pitch2);		
+		uint8 *src,*dst;
+		src=GPUPack.GFX.Screen+starty*GPUPack.GFX.Pitch2;		
 		/*if (!os9x_render)	{
 				dst=(u32*)(0x44000000+512*2*(272*swap_buf+starty ));
 				for (int y=endy-starty+1;y;y--,dst+=256/2) __memcpy4a((long unsigned int*)dst,(long unsigned int*)src,256*2/4);				
 			} else*/ {
-				dst=(u32*)(0x44000000+512*272*2*2+256*240*2+2*256*256*2+starty*256*2 );
-				for (int y=endy-starty+1;y;y--) __memcpy4a((long unsigned int*)dst,(long unsigned int*)src,256*2/4);				
+				dst=(uint8*)(0x44000000+512*272*2*2+256*240*2+2*256*256*2+starty*256*2 );
+				gfx_copy_scanlines_u32(dst, 256*2, src, GPUPack.GFX.Pitch2, endy-starty+1, 256*2);
 			}
 	}
 	// put back cache off and writeback Dcache
 	GPUPack.GFX.Screen = (uint8*)CACHE_OFF(GPUPack.GFX.Screen);
+	GPUPack.GFX.S = GPUPack.GFX.Screen;
+	GPUPack.GFX.Delta = (GPUPack.GFX.SubScreen - GPUPack.GFX.Screen) >> 1;
 	sceKernelDcacheWritebackAll();
 	//sceKernelDcacheWritebackInvalidateAll();
 	ResetClipWindowsFix();
