@@ -693,8 +693,10 @@ T41 → T42 → T43 → T44 → T45
 
 **Done when**:
 
-- [ ] Escrita em `$F6` não vaza mais para `PORTW[3]` (`$F7`)
-- [ ] Teste unitário em `tests/test_io_audio_regressions.cpp` valida isolamento `$F6` vs `$F7` (1 novo teste passa)
+- [x] Escrita em `$F6` não vaza mais para `PORTW[3]` (`$F7`)
+- [x] Teste unitário em `tests/test_io_audio_regressions.cpp` valida isolamento `$F6` vs `$F7` (1 novo teste passa)
+
+**Status**: Done (verificado: `tests/run_host_tests.py` 31 passed, 0 failed; `psp/openspc++/spc.o` compilado em `pspdev/pspdev:latest` sem erros nem warnings)
 
 **Tests**: unit
 **Gate**: Quick

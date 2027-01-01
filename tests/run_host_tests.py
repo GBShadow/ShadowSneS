@@ -139,6 +139,12 @@ def generate_extracted_headers(out_dir: Path) -> None:
     dsp_w = extract_c_function(dsp_src, r"static\s+inline\s+void\s+dsp_write_u16_wrap\s*\([^)]*\)\s*\{")
     (out_dir / "openspc_dsp_sut.inc").write_text(dsp_r + "\n\n" + dsp_w + "\n", encoding="utf-8")
 
+    spc_src = (ROOT / "psp" / "openspc++" / "spc.cpp").read_text(encoding="utf-8", errors="replace")
+    wb_idx = spc_src.index("spc::WriteByte")
+    f4_idx = spc_src.index("case 0xF4:", wb_idx)
+    fa_idx = spc_src.index("case 0xFA:", f4_idx)
+    (out_dir / "openspc_spc_ports_sut.inc").write_text(spc_src[f4_idx:fa_idx] + "\n", encoding="utf-8")
+
 
 def main() -> int:
     ran = 0

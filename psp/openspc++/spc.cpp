@@ -384,6 +384,7 @@ spc::WriteByte (uint16 address, uint8 data)
 		break;
 	case 0xF6:
 		PORTW[2] = data;
+		break;
 	case 0xF7:
 		PORTW[3] = data;
 		break;

@@ -417,6 +417,27 @@ static bool test_openspc_dsp_mem_ptr_wraps_at_ffff() {
     return val == 0xBEEF;
 }
 
+// --- T22: psp/openspc++/spc.cpp missing break on case 0xF6 ---
+namespace openspc_spc_sut {
+static uint8 PORTW[4] = {0, 0, 0, 0};
+static void write_port(uint16 address, uint8 data) {
+    switch (address) {
+#include "openspc_spc_ports_sut.inc"
+    default:
+        break;
+    }
+}
+} // namespace openspc_spc_sut
+
+static bool test_openspc_spc_f6_does_not_fall_through_to_f7() {
+    using namespace openspc_spc_sut;
+    PORTW[0] = PORTW[1] = PORTW[2] = PORTW[3] = 0xAA;
+    write_port(0xF6, 0x55);
+    if (PORTW[2] != 0x55 || PORTW[3] != 0xAA) return false;
+    write_port(0xF7, 0x77);
+    return PORTW[2] == 0x55 && PORTW[3] == 0x77;
+}
+
 int main() {
     RUN_TEST(test_apu_init_reset_deinit_lifecycle);
     RUN_TEST(test_apu_execute2_terminates_when_cycles_stalled);
@@ -426,6 +447,7 @@ int main() {
     RUN_TEST(test_soundux_mixsamples_clamps_and_evens_count);
     RUN_TEST(test_openspc_dsp_echo_wraps_at_fffe);
     RUN_TEST(test_openspc_dsp_mem_ptr_wraps_at_ffff);
+    RUN_TEST(test_openspc_spc_f6_does_not_fall_through_to_f7);
     std::printf("Total: %d passed, %d failed\n", g_tests_run - g_tests_failed, g_tests_failed);
     return g_tests_failed ? 1 : 0;
 }
