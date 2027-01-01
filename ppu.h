@@ -286,7 +286,7 @@ struct SPPU {
  #define LOWBYTE 0
  #define HIGHBYTE 1
 #else
- 1#define LOWBYTE 1
+ #define LOWBYTE 1
  #define HIGHBYTE 0
 #endif
 

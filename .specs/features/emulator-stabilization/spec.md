@@ -195,7 +195,7 @@ Todas as ambiguidades de escopo e trade-offs estão registradas abaixo (o usuár
 | BLD-02 | P1: Build Multi-Variante e Compatibilidade PSPSDK/GCC 15.2.0 | Design | Pending |
 | BLD-03 | P1: Build Multi-Variante e Compatibilidade PSPSDK/GCC 15.2.0 | Design | Pending |
 | BLD-04 | P1: Build Multi-Variante e Compatibilidade PSPSDK/GCC 15.2.0 | Design | Pending |
-| BLD-05 | P1: Build Multi-Variante e Compatibilidade PSPSDK/GCC 15.2.0 | Design | Pending |
+| BLD-05 | P1: Build Multi-Variante e Compatibilidade PSPSDK/GCC 15.2.0 | T2, T5, T41 | Implementing |
 | BLD-06 | P1: Build Multi-Variante e Compatibilidade PSPSDK/GCC 15.2.0 | T1 | Verified |
 | BLD-07 | P1: Build Multi-Variante e Compatibilidade PSPSDK/GCC 15.2.0 | T1, T45 | Implementing |
 | CORE-01 | P1: Integridade do Núcleo SNES e Regressões dos Backports 1.53 | Design | Pending |

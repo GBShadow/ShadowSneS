@@ -136,8 +136,10 @@ T41 → T42 → T43 → T44 → T45
 
 **Done when**:
 
-- [ ] `ppu.h:289` contém `#define LOWBYTE 1` sem prefixo `1`
-- [ ] Verificação de sintaxe em `ppu.h` sem erro com `-ULSB_FIRST`
+- [x] `ppu.h:289` contém `#define LOWBYTE 1` sem prefixo `1`
+- [x] Verificação de sintaxe em `ppu.h` sem erro com `-ULSB_FIRST`
+
+**Status**: Done (`psp-g++ -fsyntax-only -ULSB_FIRST ppu.h` -> `PPU_H_OK`)
 
 **Tests**: none
 **Gate**: Build
