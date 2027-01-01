@@ -1283,8 +1283,10 @@ T41 → T42 → T43 → T44 → T45
 
 **Done when**:
 
-- [ ] `home_button` é `volatile`, stack >= `0x1000` e `module_stop()` aguarda encerramento da thread
-- [ ] Build `make home` e `psp/homehookprx` sem erros (teste de invariante estrutural dispensado — validado no gate de build)
+- [x] `home_button` é `volatile`, stack >= `0x1000` e `module_stop()` aguarda encerramento da thread
+- [x] Build `make home` e `psp/homehookprx` sem erros (teste de invariante estrutural dispensado — validado no gate de build)
+
+**Status**: Done (verificado: `psp/homehookprx/main.o` e `psp/homehook.o` compilados em `pspdev/pspdev:latest` sem erros nem warnings; link da PRX standalone usa flag legada `-mno-crt0` em `psp/homehookprx/Makefile`, fora do escopo T43)
 
 **Tests**: none
 **Gate**: Build

@@ -28,8 +28,8 @@ int sceCtrl_driver_C4AAD55F(SceCtrlData *pad_data, int count);
 ******************************************************************************/
 
 static volatile int home_active;
-static u32 home_button;
-static SceUID home_thread;
+static volatile u32 home_button;
+static SceUID home_thread = -1;
 
 static int (*__sceCtrlPeekBufferPositive)(SceCtrlData *pad_data, int count);
 
@@ -84,7 +84,7 @@ int module_start(SceSize args, void *argp)
 	home_thread = sceKernelCreateThread("Home Button Thread",
 								home_button_thread,
 								0x11,
-								0x200,
+								0x1000,
 								0,
 								NULL);
 
@@ -100,7 +100,8 @@ int module_stop(void)
 	if (home_thread >= 0)
 	{
 		home_active = 0;
-		sceKernelDelayThread(20 * 1000);
+		sceKernelWaitThreadEnd(home_thread, NULL);
+		home_thread = -1;
 	}
 	return 0;
 }
