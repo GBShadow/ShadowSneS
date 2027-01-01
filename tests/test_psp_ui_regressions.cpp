@@ -414,7 +414,11 @@ static void os9x_save(const char *ext) {
     g_last_saved_ext = ext ? ext : "";
 }
 static char g_last_bat_info[128] = {};
-static void sceKernelLibcTime(time_t *t) { *t = 123456; }
+struct SceKernelTimeval { unsigned int tv_sec; unsigned int tv_usec; };
+static int sceKernelLibcGettimeofday(SceKernelTimeval *tv, void *) {
+    if (tv) { tv->tv_sec = 123456; tv->tv_usec = 0; }
+    return 0;
+}
 static int scePowerIsBatteryExist() { return 1; }
 static int scePowerGetBatteryLifeTime() { return g_bat_life; }
 static int scePowerGetBatteryTemp() { return g_bat_temp; }

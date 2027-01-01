@@ -692,11 +692,25 @@ clock_t clock(void){
 }
 
 time_t time(time_t *tm){
-	return sceKernelLibcTime(tm);
+	SceKernelTimeval tv;
+	tv.tv_sec = 0;
+	tv.tv_usec = 0;
+	sceKernelLibcGettimeofday(&tv, NULL);
+	time_t t = (time_t)tv.tv_sec;
+	if (tm) *tm = t;
+	return t;
 }
 
 int gettimeofday(struct timeval *__p, struct timezone *__z){
-	return sceKernelLibcGettimeofday(__p,__z);
+	SceKernelTimeval tv;
+	tv.tv_sec = 0;
+	tv.tv_usec = 0;
+	int ret = sceKernelLibcGettimeofday(&tv, __z);
+	if (__p && ret >= 0) {
+		__p->tv_sec = (time_t)tv.tv_sec;
+		__p->tv_usec = (suseconds_t)tv.tv_usec;
+	}
+	return ret;
 }
 
 int isatty (int fd){

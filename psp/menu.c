@@ -1262,11 +1262,15 @@ void show_batteryinfo()
 	int lifeTime, temp;
 
 	if (!((update_infos >> 3) & 1)) {
-		//get current time
-		sceKernelLibcTime(&cur_time);
+		//get current time using 32-bit SceKernelTimeval to avoid 64-bit time_t upper-half garbage
+		SceKernelTimeval tv = {0, 0};
+		sceKernelLibcGettimeofday(&tv, NULL);
+		cur_time = (time_t)tv.tv_sec;
 		cur_time += os9x_timezone * 60 + os9x_daylsavings * 3600;
 		tsys = localtime(&cur_time);
-		if (scePowerIsBatteryExist()) {
+		if (!tsys) {
+			bat_info[0] = 0;
+		} else if (scePowerIsBatteryExist()) {
 			//if exists battery, gather infos
 			lifeTime = scePowerGetBatteryLifeTime();
 			if (lifeTime > 0)

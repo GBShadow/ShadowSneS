@@ -1090,7 +1090,7 @@ static void me_StartSound (){
 
 	me_sound_t *p=(me_sound_t *)((int)(&me_sound_data)|0x40000000);
 
-	//ƒTƒEƒ“ƒhƒoƒOb’è3
+	//ã‚µã‚¦ãƒ³ãƒ‰ãƒã‚°æš«å®š3
 	sceKernelDcacheWritebackInvalidateAll();
 	CallME(me_data, (int)(&me_Dummy),0, -1, 0, 0, 0); // all we want is the ME to inv its dcache
 
@@ -3376,9 +3376,11 @@ static void welcome_message(){
 	res=sceIoGetstat("s9xTYL.ini",&stat);
 	if (res<0) res=sceIoGetstat(str,&stat);
 	if (res>=0) {
+		SceKernelTimeval tv = {0, 0};
 		time_t cur_time;
-		sceKernelLibcTime(&cur_time);
-		cur_time+=os9x_timezone*60+os9x_daylsavings*3600;;
+		sceKernelLibcGettimeofday(&tv, NULL);
+		cur_time = (time_t)tv.tv_sec;
+		cur_time+=os9x_timezone*60+os9x_daylsavings*3600;
 		show_msg=0;
 	}
 	if (show_msg) show_message();
@@ -3924,7 +3926,7 @@ static int user_main(SceSize args, void* argp) {
 
 }
 /////////////////////////////////////////////////////////////////////
-// ƒJƒEƒ“ƒ^À‘Ô
+// ã‚«ã‚¦ãƒ³ã‚¿å®Ÿæ…‹
 
 uint32 g_nCount;
 clock_t g_ulStart;
@@ -4014,8 +4016,10 @@ return;
 
 time_t GetCurrentTime()
 {
+	SceKernelTimeval tv = {0, 0};
 	time_t cur_time;
-	sceKernelLibcTime(&cur_time);
+	sceKernelLibcGettimeofday(&tv, NULL);
+	cur_time = (time_t)tv.tv_sec;
 	cur_time += os9x_timezone * 60 + os9x_daylsavings * 3600;
 	return cur_time;
 }
