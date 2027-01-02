@@ -127,7 +127,7 @@ static int READ_STREAM(void *buf, int len, STREAM s) {
 
 struct SChannel { int32 previous[2]; int16 previous16[2]; };
 struct SSoundData { SChannel channels[8]; };
-struct SSettings { bool8 APUEnabled = FALSE; bool8 SA1 = FALSE; bool8 SPC7110 = FALSE; bool8 SRTC = FALSE; bool8 SPC7110RTC = FALSE; bool8 C4 = FALSE; bool8 SDD1 = FALSE; };
+struct SSettings { bool8 APUEnabled = FALSE; bool8 SA1 = FALSE; bool8 SPC7110 = FALSE; bool8 SRTC = FALSE; bool8 SPC7110RTC = FALSE; bool8 C4 = FALSE; bool8 SDD1 = FALSE; bool8 OBC1 = FALSE; };
 struct SCPUState { uint32 Flags = 0; bool8 InDMA = FALSE; };
 struct SRegisters { uint8 PB = 0; uint8 DB = 0; uint16 PCw = 0; };
 struct SICPU { uint32 ShiftedPB = 0; uint32 ShiftedDB = 0; };
@@ -165,6 +165,9 @@ static int SnapSA1[1], SnapSA1Registers[1], s7snap = 0, SnapSPC7110Snap[1], srtc
 static uint8 VRAM[0x10000], RAM[0x20000], SRAM[0x20000], ROM_GLOBAL[0x8000];
 static const char *ROMFilename = "test.smc";
 
+static uint8 *OBC1RAM = nullptr;
+static void S9xFlushDeferredPPUWrites() {}
+static void S9xOBC1PostLoadState() {}
 static void S9xSetSoundMute(bool8) {}
 static void S9xSA1PackStatus() {}
 static void S9xSPC7110PreSaveState() {}
@@ -285,7 +288,7 @@ static constexpr int MEMMAP_MASK = 0xfff;
 struct CMemory {
     enum {
         MAP_PPU = 0, MAP_CPU, MAP_DSP, MAP_SA1RAM, MAP_LOROM_SRAM,
-        MAP_BWRAM, MAP_HIROM_SRAM, MAP_SPC7110_ROM, MAP_C4, MAP_DEBUG,
+        MAP_BWRAM, MAP_HIROM_SRAM, MAP_RONLY_SRAM, MAP_SPC7110_ROM, MAP_C4, MAP_OBC1, MAP_DEBUG,
         MAP_NONE, MAP_LAST
     };
     uint32 SRAMMask = 0xffff;
@@ -526,6 +529,7 @@ struct SnapState {
 };
 static SPC7110 s7emu;
 static SnapState s7snap;
+static void SetSPC7110SRAMMap(uint8) {}
 #include "spc7110_sut.inc"
 } // namespace spc7110_sut
 
@@ -663,6 +667,7 @@ struct SDMA {
     uint16 TransferBytes = 0;
     bool8 AAddressFixed = FALSE;
     bool8 AAddressDecrement = FALSE;
+    bool8 TransferDirection = FALSE;
 };
 struct SSettings { bool8 SDD1 = FALSE; bool8 SDD1Pack = FALSE; bool8 SPC7110 = FALSE; };
 struct SMemory {

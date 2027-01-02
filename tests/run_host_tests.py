@@ -16,6 +16,7 @@ SUITES = [
     "test_core_regressions.cpp",
     "test_io_audio_regressions.cpp",
     "test_psp_ui_regressions.cpp",
+    "test_audit_regressions.cpp",
 ]
 
 C_SUITES = [
@@ -24,6 +25,13 @@ C_SUITES = [
         "sources": [
             ROOT / "psp" / "core" / "crc32.c",
             ROOT / "psp" / "core" / "input_autofire.c",
+        ],
+    },
+    {
+        "name": "test_library_modules.c",
+        "sources": [
+            ROOT / "psp" / "metadata.c",
+            ROOT / "psp" / "library_meta.c",
         ],
     },
 ]
@@ -281,6 +289,22 @@ def generate_extracted_headers(out_dir: Path) -> None:
     (out_dir / "selector_menu_sut.inc").write_text(
         sel_mac_fn + "\n\n" + sel_src[sel_entry_start:sel_entry_end] + "\n", encoding="utf-8"
     )
+
+    draw_prim_src = (ROOT / "psp" / "ui" / "draw_primitives.c").read_text(encoding="utf-8", errors="replace")
+    fill_all_fn = extract_c_function(draw_prim_src, r"void\s+pgFillAllvram\s*\([^)]*\)\s*\{")
+    (out_dir / "draw_primitives_sut.inc").write_text(fill_all_fn + "\n", encoding="utf-8")
+
+    font_src = (ROOT / "psp" / "ui" / "font_bitmap.c").read_text(encoding="utf-8", errors="replace")
+    trim_fn = extract_c_function(font_src, r"int\s+mh_trimlength\s*\([^)]*\)\s*\{")
+    (out_dir / "font_trim_sut.inc").write_text(trim_fn + "\n", encoding="utf-8")
+
+    obc1_src = (ROOT / "obc1.cpp").read_text(encoding="utf-8", errors="replace")
+    obc1_body = obc1_src.replace('#include "snes9x.h"', "").replace('#include "memmap.h"', "").replace('#include "obc1.h"', "")
+    (out_dir / "obc1_sut.inc").write_text(obc1_body + "\n", encoding="utf-8")
+
+    exhirom_src = (ROOT / "exhirom.cpp").read_text(encoding="utf-8", errors="replace")
+    exhirom_fn = extract_c_function(exhirom_src, r"void\s+CMemory::ExtendedHiROMMap\s*\(\s*\)\s*\{")
+    (out_dir / "exhirom_sut.inc").write_text(exhirom_fn + "\n", encoding="utf-8")
 
 
 def build_unzip_objects(out_dir: Path) -> list[str]:
