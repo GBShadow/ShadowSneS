@@ -11,6 +11,8 @@
 #include "gfx.h"
 
 extern int os9x_apu_ratio;
+extern int os9x_audio_volume;
+extern int os9x_autofire_preset;
 extern int os9x_hack;
 extern int os9x_sndfreq;
 extern int os9x_padindex;
@@ -60,6 +62,12 @@ void check_settings(void) {
 		os9x_apu_ratio = 192;
 	if (os9x_apu_ratio > 512)
 		os9x_apu_ratio = 192;
+	if (os9x_audio_volume < 0)
+		os9x_audio_volume = 0;
+	if (os9x_audio_volume > 100)
+		os9x_audio_volume = 100;
+	if (os9x_autofire_preset < 0 || os9x_autofire_preset > 5)
+		os9x_autofire_preset = 0;
 	os9x_hack = os9x_hack & (PPU_IGNORE_FIXEDCOLCHANGES | PPU_IGNORE_WINDOW | PPU_IGNORE_ADDSUB | PPU_IGNORE_PALWRITE | GFX_FASTMODE7 | HIRES_FIX);
 	if ((os9x_sndfreq != 11025) && (os9x_sndfreq != 22050) && (os9x_sndfreq != 33075) && (os9x_sndfreq != 44100))
 		os9x_sndfreq = 44100;
@@ -133,6 +141,8 @@ extern "C" int save_rom_settings(int game_crc32, const char *name) {
 	fwrite(&os9x_fpslimit, 1, 4, f);
 	fwrite(&os9x_SA1_exec, 1, 4, f);
 	fwrite(&os9x_autofskip_MaxSkipFrames, 1, 4, f);
+	fwrite(&os9x_audio_volume, 1, 4, f);
+	fwrite(&os9x_autofire_preset, 1, 4, f);
 	fclose(f);
 	return 0;
 }
@@ -218,6 +228,10 @@ extern "C" int load_rom_settings(int game_crc32) {
 		os9x_SA1_exec = l;
 	if (fread(&l, 1, 4, f) == 4)
 		os9x_autofskip_MaxSkipFrames = l;
+	if (fread(&l, 1, 4, f) == 4)
+		os9x_audio_volume = l;
+	if (fread(&l, 1, 4, f) == 4)
+		os9x_autofire_preset = l;
 	fclose(f);
 
 	check_settings();

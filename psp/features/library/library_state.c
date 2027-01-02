@@ -3,6 +3,7 @@
  */
 
 #include "library_internal.h"
+#include <stdlib.h>
 #include <psprtc.h>
 #include <psppower.h>
 
@@ -49,29 +50,24 @@ void library_ui_ensure_init(void)
     ensure_library_init();
 }
 
+static int cmp_dirent(const void *pa, const void *pb)
+{
+    const SceIoDirent *a = (const SceIoDirent *)pa;
+    const SceIoDirent *b = (const SceIoDirent *)pb;
+    return library_filter_cmp_entry(
+        a->d_name, (a->d_stat.st_attr & FIO_SO_IFDIR) ? 1 : 0,
+        b->d_name, (b->d_stat.st_attr & FIO_SO_IFDIR) ? 1 : 0);
+}
+
 void library_ui_sort(SceIoDirent *a, int left, int right)
 {
-    SceIoDirent tmp, pivot;
-    int i, p;
-    if (left < right) {
-        pivot = a[left];
-        p = left;
-        for (i = left + 1; i <= right; i++) {
-            if (library_filter_cmp_entry(a[i].d_name,
-                    (a[i].d_stat.st_attr & FIO_SO_IFDIR) ? 1 : 0,
-                    pivot.d_name,
-                    (pivot.d_stat.st_attr & FIO_SO_IFDIR) ? 1 : 0) < 0) {
-                p = p + 1;
-                tmp = a[p];
-                a[p] = a[i];
-                a[i] = tmp;
-            }
-        }
-        a[left] = a[p];
-        a[p] = pivot;
-        library_ui_sort(a, left, p - 1);
-        library_ui_sort(a, p + 1, right);
-    }
+    if (a == NULL || left >= right) return;
+    qsort(a + left, (size_t)(right - left + 1), sizeof(SceIoDirent), cmp_dirent);
+}
+
+static int is_drive_root(const char *path)
+{
+    return (strcmp(path, "ms0:/") == 0 || strcmp(path, "ef0:/") == 0);
 }
 
 void library_ui_getDir(const char *path)
@@ -79,7 +75,7 @@ void library_ui_getDir(const char *path)
     int fd = 0;
     int b = 0;
     nfiles = 0;
-    if (strcmp(path, "ms0:/")) {
+    if (!is_drive_root(path)) {
         strcpy(files[nfiles].d_name, "..");
         files[nfiles].d_stat.st_attr = TYPE_DIR;
         nfiles++;
@@ -116,7 +112,7 @@ void library_ui_getDirNoExt(const char *path)
     int fd = 0;
     int b = 0;
     nfiles = 0;
-    if (strcmp(path, "ms0:/")) {
+    if (!is_drive_root(path)) {
         strcpy(files[nfiles].d_name, "..");
         files[nfiles].d_stat.st_attr = TYPE_DIR;
         nfiles++;

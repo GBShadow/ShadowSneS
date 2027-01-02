@@ -227,22 +227,37 @@ extern "C" void getsysparam(void) {
 
 	if (sceUtilityGetSystemParamString(PSP_SYSTEMPARAM_ID_STRING_NICKNAME, sVal, 256) != (int)PSP_SYSTEMPARAM_RETVAL_FAIL) {
 		int i = 0, j = 0;
-		unsigned int utf8;
 		sVal[sizeof(sVal) - 1] = '\0';
-		while (i + 2 < (int)sizeof(sVal) && sVal[i] && sVal[i + 1] && sVal[i + 2] && j + 2 < (int)256 /* os9x_nickname */) {
-			utf8 = ((unsigned int)(unsigned char)sVal[i] << 16) |
-			       ((unsigned int)(unsigned char)sVal[i + 1] << 8) |
-			       (unsigned int)(unsigned char)sVal[i + 2];
-			i += 3;
-			for (int k = 0; k < sjis_xlate_entries; k++) {
-				if ((int)utf8 == sjis_xlate[k].utf8) {
-					os9x_nickname[j++] = sjis_xlate[k].sjis >> 8;
-					os9x_nickname[j++] = sjis_xlate[k].sjis & 0xFF;
-					break;
+		while (i < (int)sizeof(sVal) && sVal[i] != '\0' && j < 255) {
+			unsigned char c0 = (unsigned char)sVal[i];
+			if (c0 < 0x80) {
+				os9x_nickname[j++] = (char)c0;
+				i += 1;
+			} else if ((c0 & 0xE0) == 0xC0) {
+				if (i + 1 >= (int)sizeof(sVal) || sVal[i + 1] == '\0') break;
+				i += 2;
+			} else if ((c0 & 0xF0) == 0xE0) {
+				if (i + 2 >= (int)sizeof(sVal) || sVal[i + 1] == '\0' || sVal[i + 2] == '\0') break;
+				if (j + 2 >= 256) break;
+				unsigned int utf8 = ((unsigned int)c0 << 16) |
+				                    ((unsigned int)(unsigned char)sVal[i + 1] << 8) |
+				                    (unsigned int)(unsigned char)sVal[i + 2];
+				i += 3;
+				for (int k = 0; k < sjis_xlate_entries; k++) {
+					if ((int)utf8 == sjis_xlate[k].utf8) {
+						os9x_nickname[j++] = (char)(sjis_xlate[k].sjis >> 8);
+						os9x_nickname[j++] = (char)(sjis_xlate[k].sjis & 0xFF);
+						break;
+					}
 				}
+			} else if ((c0 & 0xF8) == 0xF0) {
+				if (i + 3 >= (int)sizeof(sVal)) break;
+				i += 4;
+			} else {
+				i += 1;
 			}
 		}
-		os9x_nickname[j] = 0;
+		os9x_nickname[j] = '\0';
 	}
 	if (sceUtilityGetSystemParamInt(PSP_SYSTEMPARAM_ID_INT_TIMEZONE, &iVal) != (int)PSP_SYSTEMPARAM_RETVAL_FAIL)
 		os9x_timezone = iVal;
