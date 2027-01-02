@@ -1465,31 +1465,44 @@ void S9xMixSamples (uint8 *buffer, int sample_count)
 					{
 						// ... but no filter defined.
 						
+						int echo_ptr = SoundData.echo_ptr;
+						int echo_buf_size = SoundData.echo_buffer_size;
+						int echo_fb = SoundData.echo_feedback;
+						int mv0 = SoundData.master_volume [0];
+						int mv1 = SoundData.master_volume [1];
+						int ev0 = SoundData.echo_volume [0];
+						int ev1 = SoundData.echo_volume [1];
 						for (J = 0; J < sample_count; J++)
 						{
-							int E = Echo [SoundData.echo_ptr];
+							int E = Echo [echo_ptr];
 							
-							Echo [SoundData.echo_ptr] = ((E * SoundData.echo_feedback) >> 7) + EchoBuffer [J];
+							Echo [echo_ptr] = ((E * echo_fb) >> 7) + EchoBuffer [J];
 							
-							if ((SoundData.echo_ptr += 1) >= SoundData.echo_buffer_size) SoundData.echo_ptr = 0;
+							if (++echo_ptr >= echo_buf_size) echo_ptr = 0;
 							
-							I = (MixBuffer [J] * SoundData.master_volume [J & 1] + E * SoundData.echo_volume [J & 1]) >> VOL16_SHIFT;/// VOL_DIV16;
+							I = (MixBuffer [J] * ((J & 1) ? mv1 : mv0) + E * ((J & 1) ? ev1 : ev0)) >> VOL16_SHIFT;/// VOL_DIV16;
 							
 							CLIP16(I);
 							((signed short *) buffer)[J] = I;
 
 						}
+						SoundData.echo_ptr = echo_ptr;
 						
 					}
 					else
 					{
 						// ... with filter defined.
-						
-						
+						int echo_ptr = SoundData.echo_ptr;
+						int echo_buf_size = SoundData.echo_buffer_size;
+						int echo_fb = SoundData.echo_feedback;
+						int mv0 = SoundData.master_volume [0];
+						int mv1 = SoundData.master_volume [1];
+						int ev0 = SoundData.echo_volume [0];
+						int ev1 = SoundData.echo_volume [1];
 						
 						for (J = 0; J < sample_count; J++)
 						{
-							int E = Echo [SoundData.echo_ptr];
+							int E = Echo [echo_ptr];
 							
 							Loop [(Z - 0) & 15] = E;
 							E =  E                    * FilterTaps [0];
@@ -1500,23 +1513,24 @@ void S9xMixSamples (uint8 *buffer, int sample_count)
 							E += Loop [(Z - 10) & 15] * FilterTaps [5];
 							E += Loop [(Z - 12) & 15] * FilterTaps [6];
 							E += Loop [(Z - 14) & 15] * FilterTaps [7];
-							E /= 128;
+							E >>= 7;
 							Z++;
 							
 							//Echo [SoundData.echo_ptr] = (E * SoundData.echo_feedback) / 128 +
 							//	EchoBuffer [J];
-							Echo [SoundData.echo_ptr] = ((E * SoundData.echo_feedback) >> 7) +
+							Echo [echo_ptr] = ((E * echo_fb) >> 7) +
 								EchoBuffer [J];
 							
-							if ((SoundData.echo_ptr += 1) >= SoundData.echo_buffer_size)
-								SoundData.echo_ptr = 0;
+							if (++echo_ptr >= echo_buf_size)
+								echo_ptr = 0;
 							
-							I = (MixBuffer [J] *  SoundData.master_volume [J & 1] + E * SoundData.echo_volume [J & 1]) >> VOL16_SHIFT;/// VOL_DIV16;
+							I = (MixBuffer [J] * ((J & 1) ? mv1 : mv0) + E * ((J & 1) ? ev1 : ev0)) >> VOL16_SHIFT;/// VOL_DIV16;
 							
 							CLIP16(I);
 							((signed short *) buffer)[J] = I;
 
 						}
+						SoundData.echo_ptr = echo_ptr;
 						
 					}
 				}

@@ -165,17 +165,10 @@ INLINE tile_cache_t *tile_insert_cache(int cache_num,u32 key){
 	//update first free
 	tile_cache_first_free[cache_num]=tile_cache_first_free[cache_num]->next;	
 	//update new cached tile data
-	q->next=NULL;
 	q->key=key;
-	q->used=render_timestamp;				
-	if (!p) {//insert first	
-		tile_cache_ptr[cache_num][key&TILE_HASH_MASK]=q;		
-	}else{//insert at end
-		for (;;){
-			if (p->next) p=p->next;
-			else {p->next=q;break;}
-		}
-	}
+	q->used=render_timestamp;
+	q->next=p;
+	tile_cache_ptr[cache_num][key&TILE_HASH_MASK]=q;
 	return q;	
 }
 

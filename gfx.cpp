@@ -2383,7 +2383,7 @@ void S9xUpdateScreen (){
 			ComputeClipWindows ();
 			PPUPack.PPU.RecomputeClipWindows = FALSE;		
 	  }	
-	  else //if(IPPU.ClipFixMaxCount!=0)
+	  else if (PPUPack.PPU.RecomputeClipWindows || IPPU.ClipFixMaxCount!=0 || IPPU.MainColorCount!=0 || IPPU.FixColorCount!=0)
 		  ComputeClipWindowsFix ();
 
   }
