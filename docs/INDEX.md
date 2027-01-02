@@ -12,6 +12,7 @@ Qualquer desenvolvedor ou agente de IA que trabalhar neste projeto deve consulta
 | ID | Título | Status | Data | Arquivo |
 | :--- | :--- | :--- | :--- | :--- |
 | `DEC-TEC-001` | [Decisão Técnica: Identidade Indigo Pixel, branding ShadowSneS e PT-BR](./decisoes-tecnicas/DEC-TEC-001-indigo-pixel-theme-and-ptbr-branding.md) | `vigente` | 2027-01-02 | `DEC-TEC-001-indigo-pixel-theme-and-ptbr-branding.md` |
+| `DEC-TEC-002` | [Decisão Técnica: Ports seletivos do ecossistema snes9xTYL e atribuição de créditos](./decisoes-tecnicas/DEC-TEC-002-upstream-ports-and-credits.md) | `vigente` | 2027-01-02 | `DEC-TEC-002-upstream-ports-and-credits.md` |
 
 ---
 

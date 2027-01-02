@@ -21,6 +21,18 @@ great work!
 Personnal thanks to : smiths, chp, bifuteki.
 
 +++++++++++++++++++++++++++++
+[SHADOWSNES — CREDITS & UPSTREAM REFERENCES]
+--------------------------->
+ShadowSneS is a modularized PSP fork based on `173210/snes9xTYL` (`0f82df6`), with selective ports and inspiration from the snes9xTYL / Snes9x community (full table in `docs/decisoes-tecnicas/DEC-TEC-002-upstream-ports-and-credits.md`):
+- `173210/snes9xTYL` (upstream base, issues #17, #20, #22, #24 and PR #25)
+- `esmjanus/snes9xTYL` (Brunnis input lag fix, SPC7110 / Tengai Makyou Zero, SuperFX & PPU register optimizations, DSP-3 / DSP-4 / OBC1 / ExHiROM references)
+- `OniMock/snes9xTYL` (`psp/fontLatin1.c` Latin-1 6x12 font table and modern PSP references)
+- `bubble2k16/snes9x_3ds` (deferred PPU register writes & Offset-Per-Tile optimization design)
+- `Brunnis` (input lag fix from `snes9x2010`)
+- `byuu`, `neviksti`, `DougRPG` (SPC7110)
+- `zsKnight`, `pagefault`, `Kris Bleakley`, `sanmaiwashi` (OBC1)
+
++++++++++++++++++++++++++++++
 [FEATURES]
 --------------------------->
 - 5 Rendering mode : 

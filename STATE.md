@@ -37,6 +37,17 @@ Refatoração **`modular-architecture`** (`.specs/features/modular-architecture/
 - **Docs (`python scripts/sync_docs.py --check`):** zero drift.
 
 ## Pendências / próximos passos
-1. Revisão final do usuário e aprovação para commit (todas as mudanças permanecem **não commitadas** e **sem `git push`** conforme solicitado).
-2. Após aprovação visual final do usuário: atualizar `.design/state.json` (`releaseApproved: true`) e `.design/session.json`.
-3. Opcional: confirmar botão `HOME` no PSP real 6.60/6.61 com variante `make home` / `make mehome`.
+1. **Lote upstream (2027-01-02) implementado e validado localmente (não commitado):**
+   - Criação automática silenciosa de `SAVES` em `psp/platform/psp_savedata.cpp` (sem prompt `ASK_SAVEDIR` / `sceUtilitySavedata`).
+   - Core/compatibilidade: **Brunnis input lag fix** (`cpuexec.h`, `cpuexec_opti.cpp`, `gfx.cpp`), **SPC7110 / Tengai Makyou Zero** (`spc7110dec.{h,cpp}`, `spc7110emu.{h,cpp}`, `map_mirror` em `memmap.cpp`).
+   - Performance: **Deferred PPU register writes `$212C-$2131`** (`ppu.h`, `ppu.cpp`, `cpuexec_opti.cpp`), **SuperFX `ForCheck`/`ForUse`** (`fxemu.cpp`).
+   - UX/Features: **fonte Latin-1** (`psp/fontLatin1.c` + `psp/ui/font_bitmap.c`, UTF-8 `0xC2`/`0xC3`, 1:1 nítida), **Volume de áudio** `0–100%` (`psp/core/input_autofire.{h,c}`, `app_audio_thread.cpp`, `menu_options_audio_misc.c`, `menu_shell.c`), **Autofire presets** (`Desl.`, `A/B`, `X/Y`, `A/B/X/Y`, `L/R`, `Todos` em `app_psp_input.cpp` + `menu_inputs.c`), **Favoritos** já existente com guard de string vazia em `psp/library_meta.c`.
+   - Verificação: `check_arch.py --strict --check-root` `PASS`; `run_host_tests.py` `4/4` suítes (`76` testes, `0` falhas); clean rebuild Docker `user` (`EBOOT.PBP` `2.892.705` B, `0` erros, `0` `-Wodr`).
+2. **Lote 2 + documentação/créditos (2027-01-02) concluído e validado localmente (não commitado):**
+   - Documentação e créditos: criado `docs/decisoes-tecnicas/DEC-TEC-002-upstream-ports-and-credits.md`, atualizados `README.md` e `docs/INDEX.md` (`sync_docs.py --check` zero drift, 5 registros).
+   - **ExHiROM** (`exhirom.cpp`, `memmap.h`, `memmap.cpp`, `makefile_multi`): ativo para ROMs ExHiROM `> 6 MB` (issue `#20`), preservando `TalesROMMap` para `<= 6 MB`.
+   - **OBC1** (`obc1.{h,cpp}`, `makefile_multi`): módulo compilado e atribuído (pendente roteamento `MAP_OBC1` no `memmap.cpp` para ativar *Metal Combat*).
+   - **Offset-Per-Tile** (`gfx_psp.cpp`): agrupamento multi-scanline (`Lines` até 8) em `pspDrawBackgroundOffset()` com `subVA`/`drawLines` preservando `psp_vram_wrap_u16` e clipping.
+   - **DSP-3 / DSP-4**: deliberadamente adiado para branch/lote próprio (substituiria `dsp1.cpp` + `dsp1emu.c` com `+5.2K/-3.0K` linhas; risco de regressão sem ROMs de teste DSP-1/3/4).
+   - Verificação final: `check_arch.py --strict --check-root` `PASS`; `sync_docs.py --check` zero drift; `run_host_tests.py` `4/4` (`76` testes, `0` falhas); clean rebuild Docker `user` (`EBOOT.PBP` `2.894.001` B, `0` erros, `0` `-Wodr`).
+3. Após aprovação visual final do usuário: atualizar `.design/state.json` (`releaseApproved: true`) e `.design/session.json`.
