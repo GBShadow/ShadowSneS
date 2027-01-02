@@ -153,7 +153,7 @@ public:
 #ifdef _BSX_151_
 		,MAP_BSX//add azz 20080517
 #endif
-		, MAP_SPC7110_ROM, MAP_SPC7110_DRAM, MAP_RONLY_SRAM
+		, MAP_SPC7110_ROM, MAP_SPC7110_DRAM, MAP_RONLY_SRAM, MAP_OBC1
 		, MAP_LAST
 	};
   //  enum { MAX_ROM_SIZE = 0x400000 };
@@ -172,7 +172,7 @@ public:
     uint8 *C4RAM;
     bool8 HiROM;
     bool8 LoROM;
-    uint16 SRAMMask;
+    uint32 SRAMMask;
     uint8 SRAMSize;
 //    uint8 *Map [MEMMAP_NUM_BLOCKS];
     uint8 *WriteMap [MEMMAP_NUM_BLOCKS];

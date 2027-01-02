@@ -13,6 +13,7 @@
 uint8 S9xGetOBC1(uint16 Address);
 void S9xSetOBC1(uint8 Byte, uint16 Address);
 void S9xResetOBC1(void);
+void S9xOBC1PostLoadState(void);
 
 extern uint8 *OBC1RAM;
 

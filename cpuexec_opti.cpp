@@ -287,9 +287,8 @@ void S9xMainLoop (void)
 		if (CPU.PCBase)
 			Registers.PCw = (uint16)(CPU.PC - CPU.PCBase);
 			
+		S9xPackStatus ();
 		if (!finishedFrame) {
-			S9xPackStatus ();
-				
 			if (CPU.Flags & SCAN_KEYS_FLAG) {
 				FINISH_PROFILE_FUNC (S9xMainLoop);
 				S9xSyncSpeed ();
@@ -354,21 +353,7 @@ S9xDoHBlankProcessing_HBLANK_END_EVENT () {
   if (Settings.SuperFX) S9xSuperFXExec ();
 
 	/* Deferred PPU register flushes ($212C-$2131) - snes9x 3DS optimization */
-	{
-		static const int addr[] = { 0x2c, 0x2d, 0x2e, 0x2f, 0x30, 0x31 };
-		for (unsigned int i = 0; i < sizeof(addr) / sizeof(addr[0]); i++) {
-			int a = addr[i];
-			if (IPPU.DeferredRegisterWrite[a] != 0xff00 &&
-				IPPU.DeferredRegisterWrite[a] != ROM_GLOBAL[a + 0x2100]) {
-				FLUSH_REDRAW();
-				ROM_GLOBAL[a + 0x2100] = (uint8)IPPU.DeferredRegisterWrite[a];
-				if (a <= 0x30) {
-					PPUPack.PPU.RecomputeClipWindows = TRUE;
-				}
-			}
-			IPPU.DeferredRegisterWrite[a] = 0xff00;
-		}
-	}
+	S9xFlushDeferredPPUWrites();
   	  
 
 	cpu_glob_cycles += CPU.Cycles-old_cpu_cycles;		

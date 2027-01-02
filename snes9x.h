@@ -317,6 +317,7 @@ struct SSettings{
 
 	bool8  SPC7110;
 	bool8  SPC7110RTC;
+	bool8  OBC1;
 
     // Sound options
     uint32 SoundPlaybackRate;

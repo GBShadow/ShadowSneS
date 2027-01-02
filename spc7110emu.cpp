@@ -28,6 +28,7 @@ void SPC7110::power() {
 }
 
 void SPC7110::reset() {
+  programmrom_size = (memory_cartrom_size() > 0x500000) ? 0x200000 : 0x100000;
   r4801 = 0x00;
   r4802 = 0x00;
   r4803 = 0x00;
@@ -370,10 +371,10 @@ void SPC7110::mmio_write(unsigned addr, uint8 data) {
       unsigned index   = (r4804 << 2);
       //unsigned length  = (r4809 + (r480a << 8));
       unsigned addr    = datarom_addr(table + index);
-      unsigned mode    = (memory_cartrom_read(addr + 0));
-      unsigned offset  = (memory_cartrom_read(addr + 1) << 16)
-                       + (memory_cartrom_read(addr + 2) <<  8)
-                       + (memory_cartrom_read(addr + 3) <<  0);
+      unsigned mode    = (memory_cartrom_read(datarom_addr(addr + 0)));
+      unsigned offset  = (memory_cartrom_read(datarom_addr(addr + 1)) << 16)
+                       + (memory_cartrom_read(datarom_addr(addr + 2)) <<  8)
+                       + (memory_cartrom_read(datarom_addr(addr + 3)) <<  0);
 
       decomp.init(mode, offset, (r4805 + (r4806 << 8)) << mode);
       r480c = 0x80;

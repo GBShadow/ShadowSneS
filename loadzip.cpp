@@ -246,8 +246,12 @@ bool8 LoadZip (const char *zipname, int32 *TotalFileSize, int32 *headers, uint8 
 	uint8	*ptr = buffer;
 	bool8	more = FALSE;
 
-	unzLocateFile(file, filename, 1);
-	unzGetCurrentFileInfo(file, &info, filename, 128, NULL, 0, NULL, 0);
+	if (unzLocateFile(file, filename, 1) != UNZ_OK ||
+		unzGetCurrentFileInfo(file, &info, filename, 128, NULL, 0, NULL, 0) != UNZ_OK)
+	{
+		unzClose(file);
+		return (FALSE);
+	}
 
 	if (unzOpenCurrentFile(file) != UNZ_OK)
 	{
@@ -257,7 +261,13 @@ bool8 LoadZip (const char *zipname, int32 *TotalFileSize, int32 *headers, uint8 
 
 	do
 	{
-		assert(info.uncompressed_size <= Memory.MAX_ROM_SIZE + 512);
+		if (info.uncompressed_size > Memory.MAX_ROM_SIZE + 512 ||
+			(uint32)(ptr - Memory.ROM) + info.uncompressed_size > Memory.MAX_ROM_SIZE + 512)
+		{
+			unzCloseCurrentFile(file);
+			unzClose(file);
+			return (FALSE);
+		}
 
 		int	FileSize = info.uncompressed_size;
 		int	l = unzReadCurrentFile(file, ptr, FileSize);

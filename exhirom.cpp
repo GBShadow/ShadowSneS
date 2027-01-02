@@ -12,7 +12,10 @@ void CMemory::ExtendedHiROMMap ()
     int c;
     int i;
 
-    // Banks 00->3f and 80->bf
+    if (CalculatedSize == 0)
+        return;
+
+    // Banks 00->3f (upper 4MB mirror) and 80->bf (lower 4MB mirror)
     for (c = 0; c < 0x400; c += 16)
     {
         Map [c + 0] = Map [c + 0x800] = RAM;
@@ -39,35 +42,27 @@ void CMemory::ExtendedHiROMMap ()
             Map [c + 7] = Map [c + 0x807] = (uint8 *) MAP_NONE;
         }
 
+        uint32 bank = (uint32)(c >> 4);
+        uint32 lower_off = (bank * 0x10000u) % CalculatedSize;
+        uint32 upper_off = ((0x400000u + bank * 0x10000u) % CalculatedSize);
         for (i = c + 8; i < c + 16; i++)
         {
-            uint32 bank = (uint32)(c >> 4);
-            uint32 offset = (bank < 0x20) ? (bank * 0x10000u) : ((bank - 0x20) * 0x10000u);
-
-            if (CalculatedSize > 0x300000 && bank >= 0x20 && bank < 0x40)
-            {
-                Map [i] = ROM + ((offset + 0x300000u) % CalculatedSize);
-                Map [i + 0x800] = ROM + (offset % CalculatedSize);
-            }
-            else
-            {
-                Map [i] = Map [i + 0x800] = ROM + (offset % CalculatedSize);
-            }
+            Map [i] = ROM + upper_off;
+            Map [i + 0x800] = ROM + lower_off;
             BlockIsROM [i] = BlockIsROM [i + 0x800] = TRUE;
         }
     }
 
-    // Banks 40->7f and c0->ff
+    // Banks 40->7d (upper 4MB) and c0->ff (lower 4MB)
     for (c = 0; c < 0x400; c += 16)
     {
+        uint32 bank_off = (uint32)(c >> 4) * 0x10000u;
+        uint32 upper_off = (0x400000u + bank_off) % CalculatedSize;
+        uint32 lower_off = bank_off % CalculatedSize;
         for (i = c; i < c + 16; i++)
         {
-            uint32 bank = (uint32)(c >> 4) + 0x40u;
-            uint32 offset = (bank >= 0xc0u)
-                ? (((bank - 0xc0u) * 0x10000u) % CalculatedSize)
-                : (((bank - 0x40u) * 0x10000u) % CalculatedSize);
-
-            Map [i + 0x400] = Map [i + 0xc00] = ROM + offset;
+            Map [i + 0x400] = ROM + upper_off;
+            Map [i + 0xc00] = ROM + lower_off;
             BlockIsROM [i + 0x400] = BlockIsROM [i + 0xc00] = TRUE;
         }
     }

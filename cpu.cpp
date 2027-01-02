@@ -57,6 +57,7 @@ extern "C" {
 #include "srtc.h"
 #include "sdd1.h"
 #include "spc7110.h"
+#include "obc1.h"
 
 #ifndef ZSNES_FX
 #include "fxemu.h"
@@ -173,6 +174,8 @@ void S9xReset (void)
     S9xSA1Init ();
     if (Settings.C4)
         S9xInitC4 ();
+    if (Settings.OBC1)
+        S9xResetOBC1 ();
     S9xInitCheatData ();
 
     Settings.Paused = FALSE;

@@ -231,6 +231,7 @@ void S9xInitSPC7110 (void)
 void S9xResetSPC7110 (void)
 {
 	s7emu.reset();
+	SetSPC7110SRAMMap(s7emu.r4830);
 }
 
 static void SetSPC7110SRAMMap (uint8 newstate)
@@ -275,6 +276,10 @@ uint8 * S9xGetBasePointerSPC7110 (uint32 address)
 	}
 	
 	i += address & 0x0f0000;
+	if (Memory.CalculatedSize > 0)
+		i %= Memory.CalculatedSize;
+	else
+		i = 0;
 
 	return (&Memory.ROM[i]);
 }
@@ -303,6 +308,10 @@ uint8 S9xGetSPC7110Byte (uint32 address)
 	}
 
 	i += address & 0x0fffff;
+	if (Memory.CalculatedSize > 0)
+		i %= Memory.CalculatedSize;
+	else
+		return 0;
 
 	return (Memory.ROM[i]);
 }
@@ -507,11 +516,14 @@ void S9xSPC7110PostLoadState ()
 	}
 
 	s7emu.update_time(0);
+	SetSPC7110SRAMMap(s7emu.r4830);
 }
 
 void S9xSyncSPC7110RTC(time_t st)
 {
   struct tm *rtc_time = localtime(&st);
+  if (rtc_time == NULL)
+    return;
 
   memory_cartrtc_write( 0, rtc_time->tm_sec % 10);
   memory_cartrtc_write( 1, rtc_time->tm_sec / 10);
@@ -525,7 +537,7 @@ void S9xSyncSPC7110RTC(time_t st)
   memory_cartrtc_write( 9, (rtc_time->tm_mon + 1) / 10);
 
   //1995-2094
-  int year = rtc_time->tm_year < 95 ? 1995 : (rtc_time->tm_year  > 194 ? 194 : (rtc_time->tm_year + 1900));
+  int year = rtc_time->tm_year < 95 ? 1995 : (rtc_time->tm_year > 194 ? 2094 : (rtc_time->tm_year + 1900));
 
   memory_cartrtc_write(10, year % 10);
   memory_cartrtc_write(11, (year / 10) % 10);

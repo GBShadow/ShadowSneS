@@ -114,7 +114,7 @@ void S9xSA1SetBWRAMMemMap (uint8 val)
 	    SA1.WriteMap [c + 6] = SA1.WriteMap [c + 0x806] = (uint8 *) CMemory::MAP_BWRAM_BITMAP2;
 	    SA1.WriteMap [c + 7] = SA1.WriteMap [c + 0x807] = (uint8 *) CMemory::MAP_BWRAM_BITMAP2;
 	}
-	SA1.BWRAM = SRAM + (val & 0x7f) * 0x2000 / 4;
+	SA1.BWRAM = SRAM + ((val & 0x7f) * 0x2000 / 4) % 0x20000;
     }
     else
     {
@@ -125,7 +125,7 @@ void S9xSA1SetBWRAMMemMap (uint8 val)
 	    SA1.WriteMap [c + 6] = SA1.WriteMap [c + 0x806] = (uint8 *) CMemory::MAP_BWRAM;
 	    SA1.WriteMap [c + 7] = SA1.WriteMap [c + 0x807] = (uint8 *) CMemory::MAP_BWRAM;
 	}
-	SA1.BWRAM = SRAM + (val & 7) * 0x2000;
+	SA1.BWRAM = SRAM + ((val & 7) * 0x2000) % 0x20000;
     }
 }
 
@@ -450,9 +450,20 @@ void S9xSetSA1MemMap (uint32 which1, uint8 map)
     if (which1 >= 2)
 	start2 += 0x400;
 
+    uint32 base = (map & 7) * 0x100000;
+    if (Memory.CalculatedSize > 0 && base >= Memory.CalculatedSize)
+        base %= Memory.CalculatedSize;
+    else if (base >= Memory.MAX_ROM_SIZE)
+        base %= Memory.MAX_ROM_SIZE;
+
     for (c = 0; c < 0x100; c += 16)
     {
-	uint8 *block = &Memory.ROM [(map & 7) * 0x100000 + (c << 12)];
+	uint32 off = base + (c << 12);
+	if (Memory.CalculatedSize > 0 && off >= Memory.CalculatedSize)
+	    off %= Memory.CalculatedSize;
+	else if (off >= Memory.MAX_ROM_SIZE)
+	    off %= Memory.MAX_ROM_SIZE;
+	uint8 *block = &Memory.ROM [off];
 	int i;
 
 	for (i = c; i < c + 16; i++)
@@ -461,7 +472,12 @@ void S9xSetSA1MemMap (uint32 which1, uint8 map)
     
     for (c = 0; c < 0x200; c += 16)
     {
-	uint8 *block = &Memory.ROM [(map & 7) * 0x100000 + (c << 11) - 0x8000];
+	uint32 off = base + (c << 11);
+	if (Memory.CalculatedSize > 0 && off >= Memory.CalculatedSize)
+	    off %= Memory.CalculatedSize;
+	else if (off >= Memory.MAX_ROM_SIZE)
+	    off %= Memory.MAX_ROM_SIZE;
+	uint8 *block = &Memory.ROM [off] - 0x8000;
 	int i;
 
 	for (i = c + 8; i < c + 16; i++)
@@ -954,8 +970,8 @@ static void S9xSA1DMA ()
 	break;
     default:
     case 2:
-	src &= 0x3ff;
-	len &= 0x3ff;
+	src &= 0x7ff;
+	len &= 0x7ff;
 	s = &ROM_GLOBAL [0x3000] + src;
 	break;
     }
@@ -968,8 +984,8 @@ static void S9xSA1DMA ()
     }
     else
     {
-	dst &= 0x3ff;
-	len &= 0x3ff;
+	dst &= 0x7ff;
+	len &= 0x7ff;
 	d = &ROM_GLOBAL [0x3000] + dst;
     }
     memmove (d, s, len);

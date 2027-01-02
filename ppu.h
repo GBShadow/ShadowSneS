@@ -129,6 +129,7 @@ struct InternalPPU {
 	//uint8  PaletteLines[256];
 	//uint16 ScreenColorsLog[256][256];
 	int    DeferredRegisterWrite[0x100];
+	uint8  DeferredRegisterDirty;
 };
 
 struct SOBJ
@@ -353,6 +354,7 @@ extern uint32 os9x_ColorsChanged;
 END_EXTERN_C
 
 void ResetClipWindowsFix();
+void S9xFlushDeferredPPUWrites (void);
 void ComputeClipWindowsFix ();
 
 #include "gfx.h"

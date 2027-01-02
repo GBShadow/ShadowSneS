@@ -48,6 +48,7 @@
 #include "c4.h"
 #include "bsx.h"
 #include "spc7110.h"
+#include "obc1.h"
 
 //extern uint16 mem_check;
 #if 0
@@ -139,6 +140,8 @@ INLINE uint8 S9xGetByte (uint32 Address)
 //#ifndef __GP32__
     case CMemory::MAP_C4:
 	return (S9xGetC4 (Address & 0xffff));
+    case CMemory::MAP_OBC1:
+	return (S9xGetOBC1 (Address & 0xffff));
 //#endif
 
 	case CMemory::MAP_SPC7110_ROM:
@@ -302,6 +305,9 @@ INLINE uint16 S9xGetWord (uint32 Address)
     case CMemory::MAP_C4:
 	return (S9xGetC4 (Address & 0xffff) |	
 		(S9xGetC4 ((Address + 1) & 0xffff) << 8));
+    case CMemory::MAP_OBC1:
+	return (S9xGetOBC1 (Address & 0xffff) |
+		(S9xGetOBC1 ((Address + 1) & 0xffff) << 8));
 //#endif    
 
 	case CMemory::MAP_SPC7110_ROM:
@@ -468,6 +474,9 @@ INLINE void S9xSetByte (uint8 Byte, uint32 Address)
 //#ifndef __GP32__
     case CMemory::MAP_C4:
 	S9xSetC4 (Byte, Address & 0xffff);
+	return;
+    case CMemory::MAP_OBC1:
+	S9xSetOBC1 (Byte, Address & 0xffff);
 	return;
 //#endif	
 #ifdef _BSX_151_
@@ -659,6 +668,10 @@ INLINE void S9xSetWord(uint16 Word, uint32 Address)
 	S9xSetC4 (Word & 0xff, Address & 0xffff);
 	S9xSetC4 ((uint8) (Word >> 8), (Address + 1) & 0xffff);
 	return;
+    case CMemory::MAP_OBC1:
+	S9xSetOBC1 (Word & 0xff, Address & 0xffff);
+	S9xSetOBC1 ((uint8) (Word >> 8), (Address + 1) & 0xffff);
+	return;
 //#endif	
 #ifdef _BSX_151_
 	case CMemory::MAP_BSX:
@@ -706,10 +719,13 @@ INLINE uint8 *GetBasePointer (uint32 Address)
         return (SRAM + ((((Address&0xFF0000)>>1)|(Address&0x7FFF)) & Memory.SRAMMask) - (Address&0xffff));
     case CMemory::MAP_BWRAM:
 	return (BWRAM - 0x6000);
+    case CMemory::MAP_RONLY_SRAM:
     case CMemory::MAP_HIROM_SRAM:
         return (SRAM + (((Address & 0x7fff) - 0x6000 + ((Address & 0xf0000) >> 3)) & Memory.SRAMMask) - (Address&0xffff));
     case CMemory::MAP_C4:
 	return (S9xGetBasePointerC4(Address & 0xffff));
+    case CMemory::MAP_OBC1:
+	return (0);
     case CMemory::MAP_DEBUG:
 #ifdef DEBUGGER
 	printf ("GBP %06x\n", Address);
@@ -745,10 +761,13 @@ INLINE uint8 *S9xGetMemPointer (uint32 Address)
         return (SRAM + ((((Address&0xFF0000)>>1)|(Address&0x7FFF)) & Memory.SRAMMask));
     case CMemory::MAP_BWRAM:
 	return (BWRAM - 0x6000 + (Address & 0xffff));
+    case CMemory::MAP_RONLY_SRAM:
     case CMemory::MAP_HIROM_SRAM:
         return (SRAM + (((Address & 0x7fff) - 0x6000 + ((Address & 0xf0000) >> 3)) & Memory.SRAMMask));
     case CMemory::MAP_C4:
 	return (S9xGetMemPointerC4(Address & 0xffff));
+    case CMemory::MAP_OBC1:
+	return (0);
     case CMemory::MAP_DEBUG:
 #ifdef DEBUGGER
 	printf ("GMP %06x\n", Address);
@@ -828,6 +847,7 @@ INLINE void S9xSetPCBase (uint32 Address)
 	CPU.PCBase = BWRAM - 0x6000;
 	CPU.PC = CPU.PCBase + (Address & 0xffff);
 	return;
+    case CMemory::MAP_RONLY_SRAM:
     case CMemory::MAP_HIROM_SRAM:
 #ifdef VAR_CYCLES
 	CPU.MemSpeed = SLOW_ONE_CYCLE;
@@ -863,6 +883,8 @@ INLINE void S9xSetPCBase (uint32 Address)
 #ifdef _BSX_151_
 	case CMemory::MAP_BSX:
         CPU.PCBase = S9xGetBasePointerBSX(Address);
+        if (CPU.PCBase)
+            CPU.PC = CPU.PCBase + (Address & 0xffff);
         return;
 #endif
 

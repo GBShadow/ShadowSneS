@@ -70,6 +70,7 @@ extern "C" {
 #include "srtc.h"
 #include "sdd1.h"
 #include "spc7110.h"
+#include "obc1.h"
 
 #include "soundux.h"
 
@@ -521,6 +522,8 @@ int CMemory::LoadROMMore(int TotalFileSize,int &retry_count)
     }
 
     CalculatedSize = (TotalFileSize / 0x2000) * 0x2000;
+    if (CalculatedSize > MAX_ROM_SIZE)
+        CalculatedSize = MAX_ROM_SIZE;
     ZeroMemory (ROM + CalculatedSize, MAX_ROM_SIZE - CalculatedSize);
     
 	    
@@ -700,6 +703,8 @@ int CMemory::LoadROMMore_151(int TotalFileSize,int &retry_count)
     }
 
     CalculatedSize = (TotalFileSize / 0x2000) * 0x2000;
+    if (CalculatedSize > MAX_ROM_SIZE)
+        CalculatedSize = MAX_ROM_SIZE;
     ZeroMemory (ROM + CalculatedSize, MAX_ROM_SIZE - CalculatedSize);
     ExtendedFormat = NOPE;
 	    
@@ -964,26 +969,41 @@ again:
 
         for (;;)
         {
-        	if (unzGetCurrentFileInfo(zip_file, &unzinfo, snes_file, sizeof(snes_file), NULL, 0, NULL, 0) != UNZ_OK) return FALSE;
+        	if (unzGetCurrentFileInfo(zip_file, &unzinfo, snes_file, sizeof(snes_file), NULL, 0, NULL, 0) != UNZ_OK) {
+        		unzClose(zip_file);
+        		return FALSE;
+        	}
 
-            p = (char*)(strrchr(snes_file, '.') + 1);
-
-
+            char *dot = strrchr(snes_file, '.');
+            if (dot != NULL) {
+                p = dot + 1;
                 if (strcasecmp(p, "smc") == 0) break;
                 if (strcasecmp(p, "sfc") == 0) break;
                 if (strcasecmp(p, "swc") == 0) break;
                 if (strcasecmp(p, "bin") == 0) break;
                 if (strcasecmp(p, "fig") == 0) break;
+            }
 //                if (compare(p, ".1") == 0) break;
-                if (unzGoToNextFile(zip_file) != UNZ_OK) return FALSE;
+                if (unzGoToNextFile(zip_file) != UNZ_OK) {
+                	unzClose(zip_file);
+                	return FALSE;
+                }
          }     
 //         S9xMessage(1,0,"opening in zip file ,");             
-         unzOpenCurrentFile (zip_file);
+         if (unzOpenCurrentFile (zip_file) != UNZ_OK) {
+         	unzClose(zip_file);
+         	return FALSE;
+         }
 //         S9xMessage(1,0,snes_file);
 
 
          
-		 FileSize = unzinfo.uncompressed_size;	 	 	 
+		 FileSize = unzinfo.uncompressed_size;
+		 if (FileSize == 0 || (uint32)FileSize > MAX_ROM_SIZE + 0x200) {
+		 	unzCloseCurrentFile(zip_file);
+		 	unzClose(zip_file);
+		 	return FALSE;
+		 }
 //		 char tmp[64];
 //         sprintf(tmp,"size : %d",FileSize);
 //	     S9xMessage(1,0,tmp);
@@ -1035,6 +1055,10 @@ again:
 	    fseek(ROMFile,0,SEEK_END);
 	    FileSize=ftell(ROMFile);
 	    fseek(ROMFile,0,SEEK_SET);
+	    if (FileSize <= 0 || (uint32)FileSize > MAX_ROM_SIZE + 0x200) {
+	    	fclose(ROMFile);
+	    	return FALSE;
+	    }
 			current_pos=FileSize;
 
 			char str[64];
@@ -1470,6 +1494,7 @@ void CMemory::InitROM (bool8 Interleaved)
     Settings.SRTC = FALSE;
 	Settings.SPC7110 = FALSE;
 	Settings.SPC7110RTC = FALSE;
+	Settings.OBC1 = FALSE;
 
 	Settings.BS = FALSE;//add azz 080517
 
@@ -1613,6 +1638,9 @@ void CMemory::InitROM (bool8 Interleaved)
             			(strncmp (ROMName, "MEGAMAN X", 9) == 0 ||
              			strncmp (ROMName, "ROCKMAN X", 9) == 0))
 	    			Settings.C4 = !Settings.ForceNoC4;
+
+			if (ROMType == 0x25)
+				Settings.OBC1 = TRUE;
 
 			if (Settings.SuperFX)
 			{
@@ -2101,6 +2129,12 @@ void CMemory::LoROMMap ()
 	    Map [c + 7] = Map [c + 0x807] = (uint8 *) MAP_C4;
 	}
 	else
+	if (Settings.OBC1)
+	{
+	    Map [c + 6] = Map [c + 0x806] = (uint8 *) MAP_OBC1;
+	    Map [c + 7] = Map [c + 0x807] = (uint8 *) MAP_OBC1;
+	}
+	else
 	{
 	    Map [c + 6] = Map [c + 0x806] = (uint8 *) bytes0x2000 - 0x6000;
 	    Map [c + 7] = Map [c + 0x807] = (uint8 *) bytes0x2000 - 0x6000;
@@ -2338,7 +2372,7 @@ void CMemory::AlphaROMMap ()
 	for (i = c + 8; i < c + 16; i++)
 	{
 	    Map [i] = Map [i + 0x800] = &ROM [c << 11] - 0x8000;
-	    BlockIsROM [i] = TRUE;
+	    BlockIsROM [i] = BlockIsROM [i + 0x800] = TRUE;
 	}
 
 	for (i = c; i < c + 16; i++)
@@ -2969,15 +3003,19 @@ void CMemory::SPC7110HiROMMap ()
 	}
 
 	// Banks 40->4f (extended ROM mirroring for Tengai Makyou Zero translation)
-	for (c = 0x40; c <= 0x4f; c++)
+	if (CalculatedSize > 0x600000)
 	{
-		for (i = 0x0000; i <= 0xffff; i += 0x1000)
+		uint32 ext_size = CalculatedSize - 0x600000;
+		for (c = 0x40; c <= 0x4f; c++)
 		{
-			uint32 p = (c << 4) | (i >> 12);
-			uint32 addr = (uint32)(c - 0x40) << 16;
-			Map[p] = ROM + 0x600000 + map_mirror(CalculatedSize, addr);
-			BlockIsROM[p] = TRUE;
-			BlockIsRAM[p] = FALSE;
+			for (i = 0x0000; i <= 0xffff; i += 0x1000)
+			{
+				uint32 p = (c << 4) | (i >> 12);
+				uint32 addr = (uint32)(c - 0x40) << 16;
+				Map[p] = ROM + 0x600000 + map_mirror(ext_size, addr);
+				BlockIsROM[p] = TRUE;
+				BlockIsRAM[p] = FALSE;
+			}
 		}
 	}
 

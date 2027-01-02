@@ -705,28 +705,36 @@ void S9xSetPPU (uint8 Byte, uint16 Address)
     case 0x212c:
 	// Main screen designation (backgrounds 1 - 4 and objects)
 	IPPU.DeferredRegisterWrite[Address - 0x2100] = Byte;
+	IPPU.DeferredRegisterDirty |= 1u << 0;
 	return;
     case 0x212d:
 	// Sub-screen designation (backgrounds 1 - 4 and objects)
 	IPPU.DeferredRegisterWrite[Address - 0x2100] = Byte;
+	IPPU.DeferredRegisterDirty |= 1u << 1;
 	return;
     case 0x212e:
 	// Window mask designation for main screen
+	if (os9x_hack&PPU_IGNORE_WINDOW) return;
 	IPPU.DeferredRegisterWrite[Address - 0x2100] = Byte;
+	IPPU.DeferredRegisterDirty |= 1u << 2;
 	return;
     case 0x212f:
 	// Window mask designation for sub-screen
+	if (os9x_hack&PPU_IGNORE_WINDOW) return;
 	IPPU.DeferredRegisterWrite[Address - 0x2100] = Byte;
+	IPPU.DeferredRegisterDirty |= 1u << 3;
 	return;
     case 0x2130:
 	// Fixed colour addition or screen addition
 	if (os9x_hack&PPU_IGNORE_ADDSUB) return;
 	IPPU.DeferredRegisterWrite[Address - 0x2100] = Byte;
+	IPPU.DeferredRegisterDirty |= 1u << 4;
 	return;
     case 0x2131:
 	// Colour addition or subtraction select
 	if (os9x_hack&PPU_IGNORE_ADDSUB) return;
 	IPPU.DeferredRegisterWrite[Address - 0x2100] = Byte;
+	IPPU.DeferredRegisterDirty |= 1u << 5;
 	return;
     case 0x2132:
 	if (Byte != ROM_GLOBAL [0x2132])
@@ -2781,8 +2789,29 @@ void S9xResetPPU ()
 
 	for (int i = 0; i < 0x100; i++)
 		IPPU.DeferredRegisterWrite[i] = 0xff00;
+	IPPU.DeferredRegisterDirty = 0;
 
 	ResetClipWindowsFix();
+}
+
+void S9xFlushDeferredPPUWrites (void)
+{
+	uint8 dirty = IPPU.DeferredRegisterDirty;
+	if (!dirty) return;
+	IPPU.DeferredRegisterDirty = 0;
+	for (unsigned int i = 0; i < 6; i++) {
+		if (!(dirty & (1u << i))) continue;
+		int a = 0x2c + (int)i;
+		int val = IPPU.DeferredRegisterWrite[a];
+		if (val != 0xff00 && val != ROM_GLOBAL[a + 0x2100]) {
+			FLUSH_REDRAW();
+			ROM_GLOBAL[a + 0x2100] = (uint8)val;
+			if (a <= 0x30) {
+				PPUPack.PPU.RecomputeClipWindows = TRUE;
+			}
+		}
+		IPPU.DeferredRegisterWrite[a] = 0xff00;
+	}
 }
 #ifndef NOT_SUPPORT_MOUSE
 void S9xProcessMouse (int which1)

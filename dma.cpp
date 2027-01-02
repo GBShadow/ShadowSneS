@@ -253,7 +253,7 @@ void S9xDoDMA (uint8 Channel)
 		}
     }
 
-	if (Settings.SPC7110 && (d->AAddress == 0x4800 || d->ABank == 0x50))
+	if (Settings.SPC7110 && !d->TransferDirection && (d->AAddress == 0x4800 || d->ABank == 0x50))
 	{
 		spc7110_dma = (uint8 *) malloc (sizeof (uint8) * count);
 		if (spc7110_dma)

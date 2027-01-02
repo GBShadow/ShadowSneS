@@ -88,14 +88,23 @@
 
 void S9xSetSDD1MemoryMap (uint32 bank, uint32 value)
 {
-    bank = 0xc00 + bank * 0x100;
-    value = value * 1024 * 1024;
+    bank = 0xc00 + (bank & 3) * 0x100;
+    value = (value & 7) * 1024 * 1024;
+    if (Memory.CalculatedSize > 0 && value >= Memory.CalculatedSize)
+        value %= Memory.CalculatedSize;
+    else if (value >= Memory.MAX_ROM_SIZE)
+        value %= Memory.MAX_ROM_SIZE;
 
     int c;
 
     for (c = 0; c < 0x100; c += 16)
     {
-	uint8 *block = &Memory.ROM [value + (c << 12)];
+	uint32 off = value + (c << 12);
+	if (Memory.CalculatedSize > 0 && off >= Memory.CalculatedSize)
+	    off %= Memory.CalculatedSize;
+	else if (off >= Memory.MAX_ROM_SIZE)
+	    off %= Memory.MAX_ROM_SIZE;
+	uint8 *block = &Memory.ROM [off];
 	int i;
 
 	for (i = c; i < c + 16; i++)
@@ -116,7 +125,7 @@ void S9xResetSDD1 ()
 void S9xSDD1PostLoadState ()
 {
     for (int i = 0; i < 4; i++)
-	S9xSetSDD1MemoryMap (i, ROM_GLOBAL [0x4804 + i]);
+	S9xSetSDD1MemoryMap (i, ROM_GLOBAL [0x4804 + i] & 7);
 }
 
 void S9xSDD1SaveLoggedData ()

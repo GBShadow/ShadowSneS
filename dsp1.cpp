@@ -539,7 +539,10 @@ uint8 DSP1GetByte(uint16 address)
     {
 		if (DSP1.out_count)
 		{
-			t = (uint8) DSP1.output [DSP1.out_index];
+			if (DSP1.command == 0x1f)
+				t = ((const uint8 *) DSP1ROM) [DSP1.out_index & 0x7ff];
+			else
+				t = (uint8) DSP1.output [DSP1.out_index];
 			DSP1.out_index++;
 			if (--DSP1.out_count == 0)
 			{
@@ -553,12 +556,11 @@ uint8 DSP1GetByte(uint16 address)
 					DSP1.output16 [2] = DSP1.Op0AC;
 					DSP1.output16 [3] = DSP1.Op0AD;
 				}
-				if(DSP1.command==0x1f)
+				else
 				{
-					t=((uint8*)DSP1ROM)[DSP1.out_index-1];
+					DSP1.waiting4command = TRUE;
 				}
 			}
-			DSP1.waiting4command = TRUE;
 		}
 		else
 		{

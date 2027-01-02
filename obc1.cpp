@@ -35,9 +35,9 @@ uint8 S9xGetOBC1(uint16 Address)
     case 0x7ff3:
         return obc1_ram[OBC1_BasePtr + (OBC1_Address << 2) + 3];
     case 0x7ff4:
-        return obc1_ram[OBC1_BasePtr + (OBC1_Address >> OBC1_Shift)];
+        return obc1_ram[OBC1_BasePtr + 0x200 + (OBC1_Address >> OBC1_Shift)];
     case 0x7ff5:
-        return 0x01;
+        return obc1_ram[0x1ff5];
     default:
         if (Address >= OBC1_LOWER && Address <= OBC1_UPPER)
             return obc1_ram[Address - OBC1_LOWER];
@@ -63,17 +63,20 @@ void S9xSetOBC1(uint8 Byte, uint16 Address)
         break;
     case 0x7ff4:
     {
-        uint8 temp = obc1_ram[OBC1_BasePtr + (OBC1_Address >> OBC1_Shift)];
+        int idx = OBC1_BasePtr + 0x200 + (OBC1_Address >> OBC1_Shift);
+        uint8 temp = obc1_ram[idx];
         temp = (temp & ~(3 << ((OBC1_Address & 3) << 1))) |
                ((Byte & 3) << ((OBC1_Address & 3) << 1));
-        obc1_ram[OBC1_BasePtr + (OBC1_Address >> OBC1_Shift)] = temp;
+        obc1_ram[idx] = temp;
         break;
     }
     case 0x7ff5:
-        OBC1_BasePtr = (Byte & 1) ? 0x1800 : 0;
+        obc1_ram[0x1ff5] = Byte;
+        OBC1_BasePtr = (Byte & 1) ? 0x1800 : 0x1c00;
         OBC1_Shift = 2;
         break;
     case 0x7ff6:
+        obc1_ram[0x1ff6] = Byte;
         OBC1_Address = Byte & 0x7f;
         break;
     default:
@@ -88,6 +91,14 @@ void S9xResetOBC1(void)
     OBC1RAM = obc1_ram;
     memset(obc1_ram, 0, sizeof(obc1_ram));
     OBC1_Address = 0;
-    OBC1_BasePtr = 0;
+    OBC1_BasePtr = 0x1c00;
+    OBC1_Shift = 2;
+}
+
+void S9xOBC1PostLoadState(void)
+{
+    OBC1RAM = obc1_ram;
+    OBC1_BasePtr = (obc1_ram[0x1ff5] & 1) ? 0x1800 : 0x1c00;
+    OBC1_Address = obc1_ram[0x1ff6] & 0x7f;
     OBC1_Shift = 2;
 }

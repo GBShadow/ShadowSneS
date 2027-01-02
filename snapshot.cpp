@@ -64,6 +64,7 @@
 #include "srtc.h"
 #include "sdd1.h"
 #include "spc7110.h"
+#include "obc1.h"
 
 extern uint8 SRAM[];
 
@@ -610,6 +611,7 @@ static void Freeze_Internal (STREAM stream)
 
     
 
+    S9xFlushDeferredPPUWrites ();
     S9xSetSoundMute (TRUE);
 #ifdef ZSNES_FX
     if (Settings.SuperFX)
@@ -682,6 +684,8 @@ static void Freeze_Internal (STREAM stream)
 
 	if (Settings.C4 && Memory.C4RAM)
 		FreezeBlock (stream, "C4R", Memory.C4RAM, 0x2000);
+	if (Settings.OBC1 && OBC1RAM)
+		FreezeBlock (stream, "OBC", OBC1RAM, 0x2000);
 
     S9xSetSoundMute (FALSE);
 #ifdef ZSNES_FX
@@ -737,6 +741,7 @@ static int Unfreeze (STREAM stream)
     uint32 old_flags = CPU.Flags;
     uint32 sa1_old_flags = SA1.Flags;
     S9xReset ();
+    S9xFlushDeferredPPUWrites ();
     S9xSetSoundMute (TRUE);
 
     if ((result = UnfreezeStruct (stream, "CPU", &CPU, SnapCPU, COUNT (SnapCPU))) != SUCCESS)
@@ -873,6 +878,11 @@ static int Unfreeze (STREAM stream)
 	// Optional chunk: legacy snapshots without C4R remain compatible.
 	if (Settings.C4 && Memory.C4RAM)
 		UnfreezeBlock (stream, "C4R", Memory.C4RAM, 0x2000);
+	if (Settings.OBC1 && OBC1RAM)
+	{
+		UnfreezeBlock (stream, "OBC", OBC1RAM, 0x2000);
+		S9xOBC1PostLoadState ();
+	}
 
 #ifdef ME_SOUND
 	S9xFixSoundAfterSnapshotLoad ();
@@ -1180,6 +1190,7 @@ bool8 S9xSPCDump (const char *filename)
 
     FILE *fs;
 
+    S9xFlushDeferredPPUWrites ();
     S9xSetSoundMute (TRUE);
 
     if (!(fs = fopen (filename, "wb")))
@@ -1270,8 +1281,12 @@ bool8 S9xUnfreezeZSNES (const char *filename)
 		Registers.P.W   = READ_WORD (&t [53]);
 		Registers.PCw   = READ_WORD (&t [55]);
 		
-		READ_STREAM (t, 8, fs);
-		READ_STREAM (t, 3019, fs);
+		if (READ_STREAM (t, 8, fs) != 8 || READ_STREAM (t, 3019, fs) != 3019)
+		{
+			free (t);
+			CLOSE_STREAM (fs);
+			return (FALSE);
+		}
 		S9xSetCPU (t [2], 0x4200);
 		ROM_GLOBAL [0x4210] = t [3];
 		PPUPack.PPU.IRQVBeamPos = READ_WORD (&t [4]);
@@ -1408,19 +1423,27 @@ bool8 S9xUnfreezeZSNES (const char *filename)
 		S9xSetPPU (t [455], 0x2131);
 		// vraminctype ...
 		
-		READ_STREAM (RAM, 128 * 1024, fs);
-		READ_STREAM (VRAM, 64 * 1024, fs);
+		if (READ_STREAM (RAM, 128 * 1024, fs) != 128 * 1024 ||
+			READ_STREAM (VRAM, 64 * 1024, fs) != 64 * 1024)
+		{
+			free (t);
+			CLOSE_STREAM (fs);
+			return (FALSE);
+		}
 		
 		if (Settings.APUEnabled)
 		{
 			// SNES SPC700 RAM (64K)
-			READ_STREAM ((IAPUuncached.RAM), 64 * 1024, fs);
-			
-			// Junk 16 bytes
-			READ_STREAM (t, 16, fs);
-			
-			// SNES SPC700 state and internal ZSNES SPC700 emulation state
-			READ_STREAM (t, 304, fs);
+			if (READ_STREAM ((IAPUuncached.RAM), 64 * 1024, fs) != 64 * 1024 ||
+				// Junk 16 bytes
+				READ_STREAM (t, 16, fs) != 16 ||
+				// SNES SPC700 state and internal ZSNES SPC700 emulation state
+				READ_STREAM (t, 304, fs) != 304)
+			{
+				free (t);
+				CLOSE_STREAM (fs);
+				return (FALSE);
+			}
 			
 			(APURegistersUncached.PC)   = READ_DWORD (&t [0]);
 			(APURegistersUncached.YA).B.A = t [4];
@@ -1449,11 +1472,14 @@ bool8 S9xUnfreezeZSNES (const char *filename)
 			
 			memmove ((APUuncached.ExtraRAM), &t [48], 64);
 			
-			// Internal ZSNES sound DSP state
-			READ_STREAM (t, 1068, fs);
-			
-			// SNES sound DSP register values
-			READ_STREAM (t, 256, fs);
+			// Internal ZSNES sound DSP state & register values
+			if (READ_STREAM (t, 1068, fs) != 1068 ||
+				READ_STREAM (t, 256, fs) != 256)
+			{
+				free (t);
+				CLOSE_STREAM (fs);
+				return (FALSE);
+			}
 			
 			uint8 saved = (IAPUuncached.RAM) [0xf2];
 			

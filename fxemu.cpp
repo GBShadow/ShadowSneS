@@ -668,12 +668,12 @@ int FxStepOver(uint32 nInstructions)
 {
     uint32 vCount;
     fx_readRegisterSpaceForCheck();
-    fx_readRegisterSpaceForUse();
 
     /* Check if the start address is valid */
     if(!fx_checkStartAddress())
     {
 	CF(G);
+	fx_writeRegisterSpaceAfterCheck();
 #if 0
 	GSU.vIllegalAddress = (GSU.vPrgBankReg << 24) | R15;
 	return FX_ERROR_ILLEGAL_ADDRESS;
@@ -681,6 +681,7 @@ int FxStepOver(uint32 nInstructions)
 	return 0;
 #endif
     }
+    fx_readRegisterSpaceForUse();
     
     if( PIPE >= 0xf0 )
 	GSU.vStepPoint = USEX16(R15+3);
