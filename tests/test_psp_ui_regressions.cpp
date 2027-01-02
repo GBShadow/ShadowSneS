@@ -1,11 +1,26 @@
 #include <cassert>
 #include <cstdio>
+#include <cstdint>
 #include <cstdlib>
 #include <cstring>
 #include <ctime>
 #include <string>
 #include <strings.h>
 #include <vector>
+
+#include "psp/core/hacks_db.h"
+#include "psp/core/savedata_layout.h"
+#include "psp/core/library_filter.h"
+
+extern "C" {
+void fs_port_fake_reset(void);
+void fs_port_fake_set_succeed_path(const char *path);
+int fs_port_fake_open_count(void);
+int fs_port_fake_close_count(void);
+const char *fs_port_fake_open_path(int idx);
+int fs_port_fake_open_fd(int idx);
+int fs_port_fake_close_fd(int idx);
+}
 
 #ifdef _WIN32
 #include <direct.h>
@@ -69,7 +84,9 @@ static void S9xReschedule() { g_reschedule_calls++; }
 static void msgBoxLines(const char *, int) {}
 
 namespace psp_state_sut {
-#include "psp/psp_state.c"
+#define PSP_STATE_SUT
+#include "psp/platform/psp_state.cpp"
+#undef PSP_STATE_SUT
 }
 
 // Minimal stubs to compile and exercise real checkdirs() & os9x_findhacks() from psp/psp_utils.c.
@@ -182,34 +199,49 @@ static bool test_getstate_closes_only_when_open_succeeds() {
 }
 
 static bool test_checkdirs_uses_slash_saves_and_closes_ef0() {
-    using namespace psp_utils_sut;
-
     // 1. Verify LaunchDir + "/SAVES" path join (not "LaunchDirSAVES").
-    std::strcpy(LaunchDir, "ms0:/PSP/GAME/ShadowSneS");
-    g_dopen_calls.clear();
-    g_dclose_calls.clear();
-    g_mkdir_calls.clear();
-    g_succeed_dopen_path = "ms0:/PSP/GAME/ShadowSneS/SAVES";
-    checkdirs();
-    if (g_dopen_calls.size() < 2) return false;
-    if (g_dopen_calls[1].path != "ms0:/PSP/GAME/ShadowSneS/SAVES") return false;
-    if (std::strcmp(SaveDir, "ms0:/PSP/GAME/ShadowSneS/SAVES") != 0) return false;
-    if (g_dclose_calls.size() != 1 || g_dclose_calls[0] != g_dopen_calls[1].fd) return false;
+    char save_dir[256] = {0};
+    fs_port_fake_reset();
+    fs_port_fake_set_succeed_path("ms0:/PSP/GAME/ShadowSneS/SAVES");
+    int rc = savedata_layout_resolve_saves(save_dir, sizeof(save_dir),
+                                           "ms0:/PSP/GAME/ShadowSneS");
+    if (rc != 1) return false;
+    if (std::strcmp(save_dir, "ms0:/PSP/GAME/ShadowSneS/SAVES") != 0) return false;
+    if (fs_port_fake_open_count() < 1) return false;
+    if (std::strcmp(fs_port_fake_open_path(0), "ms0:/PSP/GAME/ShadowSneS/SAVES") != 0) {
+        return false;
+    }
+    if (fs_port_fake_close_count() != 1 ||
+        fs_port_fake_close_fd(0) != fs_port_fake_open_fd(0)) {
+        return false;
+    }
 
     // 2. Verify ef0: fallback assigns fd and closes it cleanly.
-    g_dopen_calls.clear();
-    g_dclose_calls.clear();
-    g_succeed_dopen_path = "ef0:/PSP/SAVEDATA/S9XTYLSAVES";
-    checkdirs();
-    if (g_dopen_calls.size() != 4) return false;
-    if (g_dopen_calls[3].path != "ef0:/PSP/SAVEDATA/S9XTYLSAVES") return false;
-    if (g_dclose_calls.size() != 1 || g_dclose_calls[0] != g_dopen_calls[3].fd) return false;
+    std::memset(save_dir, 0, sizeof(save_dir));
+    fs_port_fake_reset();
+    fs_port_fake_set_succeed_path("ef0:/PSP/SAVEDATA/S9XTYLSAVES");
+    rc = savedata_layout_resolve_saves(save_dir, sizeof(save_dir),
+                                       "ms0:/PSP/GAME/ShadowSneS");
+    if (rc != 1) return false;
+    if (std::strcmp(save_dir, "ef0:/PSP/SAVEDATA/S9XTYLSAVES") != 0) return false;
+    if (fs_port_fake_open_count() != 3) return false;
+    if (std::strcmp(fs_port_fake_open_path(0), "ms0:/PSP/GAME/ShadowSneS/SAVES") != 0) {
+        return false;
+    }
+    if (std::strcmp(fs_port_fake_open_path(1), "ms0:/PSP/SAVEDATA/S9XTYLSAVES") != 0) {
+        return false;
+    }
+    if (std::strcmp(fs_port_fake_open_path(2), "ef0:/PSP/SAVEDATA/S9XTYLSAVES") != 0) {
+        return false;
+    }
+    if (fs_port_fake_close_count() != 1 ||
+        fs_port_fake_close_fd(0) != fs_port_fake_open_fd(2)) {
+        return false;
+    }
     return true;
 }
 
 static bool test_os9x_findhacks_respects_rom_bounds() {
-    using namespace psp_utils_sut;
-
     char tmp_dir[] = "tests_tmp_hackdir";
     char data_dir[] = "tests_tmp_hackdir/DATA";
 #ifdef _WIN32
@@ -233,11 +265,11 @@ static bool test_os9x_findhacks_respects_rom_bounds() {
     // Allocate 8 ROM bytes + 4 sentinel guard bytes after it.
     unsigned char rom_with_guard[12];
     std::memset(rom_with_guard, 0xAA, sizeof(rom_with_guard));
-    Memory.ROM = rom_with_guard;
-    Memory.MAX_ROM_SIZE = 8;
-    std::strcpy(LaunchDir, tmp_dir);
 
-    int rc = os9x_findhacks(0x12345678);
+    FILE *dat = std::fopen(dat_path.c_str(), "rb");
+    if (!dat) return false;
+    int rc = hacks_db_apply(dat, rom_with_guard, 8u, 0x12345678u);
+    std::fclose(dat);
 
     std::remove(dat_path.c_str());
 #ifdef _WIN32
@@ -313,23 +345,17 @@ static bool test_psp_save_filename_without_slash_or_dot() {
     return std::strcmp(r2, "ms0:/SAVES/game.z00") == 0;
 }
 
-// --- T28: psp/filer.c SJISCopy & empty directory selection clamp ---
-namespace filer_sut {
-struct SceIoDirent { char d_name[256]; };
-#include "filer_sut.inc"
-} // namespace filer_sut
-
+// --- T28: psp/core/library_filter SJISCopy & empty directory selection clamp ---
 static bool test_filer_sjis_copy_preserves_trail_bytes() {
-    using namespace filer_sut;
-    SceIoDirent ent = {};
     // Lead 0x82 + trail 0x61 ('a' value!) must NOT be uppercased to 0x41.
     // Lead 0xE0 + trail 0x62 ('b' value!) must NOT be uppercased to 0x42.
     // ASCII 'a' -> 'A', 'z' -> 'Z'.
     const unsigned char raw[] = { 0x82, 0x61, 0xE0, 0x62, 'a', 'z', 0x00 };
-    std::memcpy(ent.d_name, raw, sizeof(raw));
+    char name[256];
+    std::memcpy(name, raw, sizeof(raw));
     char out[256];
     std::memset(out, 0xAA, sizeof(out));
-    SJISCopy(&ent, out);
+    library_filter_sjis_copy(name, out);
     return static_cast<unsigned char>(out[0]) == 0x82 &&
            static_cast<unsigned char>(out[1]) == 0x61 &&
            static_cast<unsigned char>(out[2]) == 0xE0 &&
@@ -338,16 +364,15 @@ static bool test_filer_sjis_copy_preserves_trail_bytes() {
 }
 
 static bool test_filer_empty_dir_never_negative_sel() {
-    using namespace filer_sut;
     int sel = -1, top = -5;
-    filer_clamp_selection(&sel, &top, 0, 20);
+    library_filter_clamp_selection(&sel, &top, 0, 20);
     if (sel != 0 || top != 0) return false;
     sel = 5; top = 3;
-    filer_clamp_selection(&sel, &top, 0, 20);
+    library_filter_clamp_selection(&sel, &top, 0, 20);
     if (sel != 0 || top != 0) return false;
     // Non-empty wrap still works.
     sel = -1; top = 0;
-    filer_clamp_selection(&sel, &top, 5, 20);
+    library_filter_clamp_selection(&sel, &top, 5, 20);
     return sel == 4 && top == 0;
 }
 
@@ -434,6 +459,7 @@ static const unsigned short map[TOTAL_TBL][2] = {
     { 'A', 0x0041 },
     { 0x82A0, 0x3042 },
 };
+#include "psp/theme.h"
 #include "menu_sut.inc"
 } // namespace menu_sut
 
@@ -534,27 +560,24 @@ static bool test_menu_inputname_danzeff_clamps_to_21_in_22_byte_buf() {
     return std::strcmp(buf, "X") == 0;
 }
 
+extern "C" int menu_pick_music_index(int count, int cur_idx, int random_mode);
+
 static bool test_menu_pick_music_zero_tracks() {
-    using namespace menu_sut;
     return menu_pick_music_index(0, 0, 1) == -1 &&
            menu_pick_music_index(0, 0, 0) == -1 &&
            menu_pick_music_index(-3, 0, 1) == -1;
 }
 
 static bool test_menu_pick_music_one_track() {
-    using namespace menu_sut;
     return menu_pick_music_index(1, 0, 1) == 0 &&
            menu_pick_music_index(1, 0, 0) == 0 &&
            menu_pick_music_index(1, 5, 1) == 0;
 }
 
-// --- T30: psp/pg.c Shift-JIS glyph lookup bounds ---
-namespace pg_sut {
-#include "pg_sut.inc"
-} // namespace pg_sut
+// --- T30: psp/ui/font_bitmap.c Shift-JIS glyph lookup bounds ---
+#include "font_bitmap.h"
 
 static bool test_pg_sjis_lookup_rejects_font404_and_oob() {
-    using namespace pg_sut;
     // SJIS 0x81AD -> EUC 0xA2AF (start of font404 hole) -> must return -1.
     if (pg_sjis_to_zenkaku_index(0x81, 0xAD, 8000) != -1) return false;
     // Out-of-range lead/trail bytes that produce negative or >= max_glyphs -> must return -1.

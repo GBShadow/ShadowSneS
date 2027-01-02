@@ -18,6 +18,13 @@ SUITES = [
     "test_psp_ui_regressions.cpp",
 ]
 
+C_SUITES = [
+    {
+        "name": "test_core_modules.c",
+        "sources": [ROOT / "psp" / "core" / "crc32.c"],
+    },
+]
+
 
 def extract_c_function(source: str, signature_pattern: str) -> str:
     """Extract a function definition from source by brace matching."""
@@ -41,13 +48,8 @@ def extract_c_function(source: str, signature_pattern: str) -> str:
 def generate_extracted_headers(out_dir: Path) -> None:
     """Extract production functions from PSP-coupled .c/.cpp files for real host tests."""
     psp_utils = (ROOT / "psp" / "psp_utils.c").read_text(encoding="utf-8", errors="replace")
-    checkdirs_src = extract_c_function(psp_utils, r"static\s+void\s+checkdirs\s*\(\s*\)\s*\{")
-    findhacks_src = extract_c_function(
-        psp_utils, r"static\s+int\s+os9x_findhacks\s*\(\s*int\s+game_crc32\s*\)\s*\{"
-    )
-    (out_dir / "psp_utils_sut.inc").write_text(
-        checkdirs_src + "\n\n" + findhacks_src + "\n", encoding="utf-8"
-    )
+    # Keep a stub include for legacy psp_utils_sut namespace if needed.
+    (out_dir / "psp_utils_sut.inc").write_text("/* no extracted psp_utils functions */\n", encoding="utf-8")
 
     apu_src = (ROOT / "apu.cpp").read_text(encoding="utf-8", errors="replace")
     deinit_apu = extract_c_function(apu_src, r"void\s+S9xDeinitAPU\s*\(\s*\)\s*\{")
@@ -170,44 +172,37 @@ def generate_extracted_headers(out_dir: Path) -> None:
         encoding="utf-8",
     )
 
-    psp_cpp = (ROOT / "psp" / "psp.cpp").read_bytes().decode("latin-1")
-    save_fn = extract_c_function(psp_cpp, r"const\s+char\s*\*S9xGetSaveFilename\s*\([^)]*\)\s*\{")
-    osk_fn = extract_c_function(psp_cpp, r"static\s+void\s+os9x_osk_decode_to_sjis\s*\([^)]*\)\s*\{")
+    bridge_cpp = (ROOT / "psp" / "platform" / "app_s9x_bridge.cpp").read_bytes().decode("latin-1")
+    save_fn = extract_c_function(bridge_cpp, r"const\s+char\s*\*S9xGetSaveFilename\s*\([^)]*\)\s*\{")
+    osk_src = (ROOT / "psp" / "features" / "viewer" / "app_osk_scroll.cpp").read_bytes().decode("latin-1")
+    osk_fn = extract_c_function(osk_src, r"(?:static\s+)?void\s+os9x_osk_decode_to_sjis\s*\([^)]*\)\s*\{")
     (out_dir / "psp_cpp_sut.inc").write_text(save_fn + "\n\n" + osk_fn + "\n", encoding="utf-8")
 
-    filer_src = (ROOT / "psp" / "filer.c").read_text(encoding="utf-8", errors="replace")
-    sjis_fn = extract_c_function(filer_src, r"static\s+void\s+SJISCopy\s*\([^)]*\)\s*\{")
-    clamp_fn = extract_c_function(filer_src, r"static\s+void\s+filer_clamp_selection\s*\([^)]*\)\s*\{")
-    (out_dir / "filer_sut.inc").write_text(sjis_fn + "\n\n" + clamp_fn + "\n", encoding="utf-8")
-
-    menu_src = (ROOT / "psp" / "menu.c").read_text(encoding="utf-8", errors="replace")
-    savestate_fn = extract_c_function(menu_src, r"static\s+int\s+savestate\s*\(\s*\)\s*\{")
-    bat_fn = extract_c_function(menu_src, r"void\s+show_batteryinfo\s*\(\s*\)\s*\{")
-    music_fn = extract_c_function(menu_src, r"static\s+int\s+menu_pick_music_index\s*\([^)]*\)\s*\{")
-    menu_osk_fn = extract_c_function(menu_src, r"static\s+void\s+menu_osk_decode_to_sjis_clamped\s*\([^)]*\)\s*\{")
-    in_start = menu_src.index("static void menu_inputName(char *name)")
-    in_body_start = menu_src.index("const unsigned char max_name_len", in_start)
-    in_max_end = menu_src.index(";", in_body_start) + 1
-    danzeff_if = extract_c_function(menu_src[in_start:], r"if\s*\(\s*os9x_osk\s*\)\s*\{")
+    menu_state_src = (ROOT / "psp" / "features" / "menu" / "menu_state_browser.c").read_text(encoding="utf-8", errors="replace")
+    savestate_fn = extract_c_function(menu_state_src, r"(?:static\s+)?int\s+savestate\s*\(\s*\)\s*\{")
+    menu_audio_src = (ROOT / "psp" / "features" / "menu" / "menu_options_audio_misc.c")
+    bat_src = menu_audio_src.read_text(encoding="utf-8", errors="replace")
+    bat_fn = extract_c_function(bat_src, r"(?:static\s+)?void\s+show_batteryinfo\s*\(\s*\)\s*\{")
+    menu_cheats_src = (ROOT / "psp" / "features" / "menu" / "menu_cheats.c").read_text(encoding="utf-8", errors="replace")
+    menu_osk_fn = extract_c_function(menu_cheats_src, r"void\s+menu_osk_decode_to_sjis_clamped\s*\([^)]*\)\s*\{")
+    in_start = menu_cheats_src.index("void menu_inputName(char *name)")
+    in_body_start = menu_cheats_src.index("const unsigned char max_name_len", in_start)
+    in_max_end = menu_cheats_src.index(";", in_body_start) + 1
+    danzeff_if = extract_c_function(menu_cheats_src[in_start:], r"if\s*\(\s*os9x_osk\s*\)\s*\{")
     danzeff_wrapper = (
         "static void menu_inputName_danzeff(char *name) {\n"
         "    SceCtrlData paddata = {};\n"
         "    int exit_osk;\n"
         "    unsigned char key, name_pos;\n"
         "    "
-        + menu_src[in_body_start:in_max_end]
+        + menu_cheats_src[in_body_start:in_max_end]
         + "\n    "
         + danzeff_if
         + "\n}\n"
     )
     (out_dir / "menu_sut.inc").write_text(
-        "\n\n".join([savestate_fn, bat_fn, music_fn, menu_osk_fn, danzeff_wrapper]) + "\n", encoding="utf-8"
+        "\n\n".join([savestate_fn, bat_fn, menu_osk_fn, danzeff_wrapper]) + "\n", encoding="utf-8"
     )
-
-    pg_src = (ROOT / "psp" / "pg.c").read_text(encoding="utf-8", errors="replace")
-    pg_idx_fn = extract_c_function(pg_src, r"static\s+long\s+pg_sjis_to_zenkaku_index\s*\([^)]*\)\s*\{")
-    (out_dir / "pg_sut.inc").write_text(pg_idx_fn + "\n", encoding="utf-8")
-
     ui_src = (ROOT / "psp" / "psp_ui.c").read_text(encoding="utf-8", errors="replace")
     ui_fmt_fn = extract_c_function(ui_src, r"static\s+void\s+ui_format_code_box\s*\([^)]*\)\s*\{")
     (out_dir / "psp_ui_sut.inc").write_text(ui_fmt_fn + "\n", encoding="utf-8")
@@ -338,12 +333,57 @@ def main() -> int:
                 "-Wall",
                 "-Wextra",
                 f"-I{ROOT}",
+                f"-I{ROOT / 'psp'}",
                 f"-I{ROOT / 'zlib'}",
                 f"-I{gen_dir}",
                 str(src),
             ]
             if name == "test_io_audio_regressions.cpp":
                 compile_cmd.extend(unzip_objs)
+            if name == "test_psp_ui_regressions.cpp":
+                compile_cmd.append(str(ROOT / "psp" / "core" / "hacks_db.c"))
+                compile_cmd.append(str(ROOT / "psp" / "core" / "savedata_layout.c"))
+                compile_cmd.append(str(ROOT / "psp" / "core" / "library_filter.c"))
+                compile_cmd.append(str(TESTS_DIR / "fs_port_fake.cpp"))
+                compile_cmd.append(str(ROOT / "psp" / "ui" / "font_bitmap.c"))
+                compile_cmd.append(str(ROOT / "psp" / "features" / "menu" / "menu_music.c"))
+                compile_cmd.append(str(ROOT / "psp" / "features" / "menu" / "menu_cheats.c"))
+                compile_cmd.append("-DHOST_TEST_BUILD")
+                compile_cmd.insert(6, f"-I{ROOT / 'psp' / 'ui'}")
+                compile_cmd.insert(6, f"-I{ROOT / 'psp' / 'features' / 'menu'}")
+            compile_cmd.extend(["-o", str(exe)])
+            print(f"[build] {' '.join(compile_cmd)}")
+            res = subprocess.run(compile_cmd, cwd=ROOT)
+            if res.returncode != 0:
+                failed += 1
+                continue
+            print(f"[run]   {exe}")
+            res = subprocess.run([str(exe)], cwd=ROOT)
+            ran += 1
+            if res.returncode != 0:
+                failed += 1
+
+        for suite in C_SUITES:
+            name = suite["name"]
+            src = TESTS_DIR / name
+            if not src.exists():
+                continue
+            exe = gen_dir / (src.stem + (".exe" if os.name == "nt" else ""))
+            compile_cmd = [
+                "gcc",
+                "-std=c11",
+                "-O2",
+                "-Wall",
+                "-Wextra",
+                "-Werror",
+                f"-I{ROOT}",
+                f"-I{ROOT / 'psp'}",
+                f"-I{ROOT / 'psp' / 'core'}",
+                f"-I{ROOT / 'psp' / 'platform'}",
+                str(src),
+            ]
+            for extra in suite.get("sources", []):
+                compile_cmd.append(str(extra))
             compile_cmd.extend(["-o", str(exe)])
             print(f"[build] {' '.join(compile_cmd)}")
             res = subprocess.run(compile_cmd, cwd=ROOT)
