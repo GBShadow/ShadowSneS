@@ -45,7 +45,7 @@
 //#include <ctype.h>
 #endif
 
-extern const char *S9xGetSaveFilename( const char *e );
+extern "C" const char *S9xGetSaveFilename( const char *e );
 
 #ifdef __linux
 #include <unistd.h>

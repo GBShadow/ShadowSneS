@@ -18,7 +18,13 @@ extern "C" {
 #define RGB_RED    RGB(255,0,0)
 #define RGB_YELLOW RGB(255,255,0)
 
-extern u32 new_pad, now_pad;
+extern u32 new_pad, old_pad, now_pad;
+
+#include "display_hal.h"
+#include "input_hal.h"
+#include "font_bitmap.h"
+#include "draw_primitives.h"
+#include "image_blit.h"
 
 //480*272 = 60*34
 #define CMAX_X 60
@@ -51,6 +57,7 @@ void pgFillvram(unsigned long color);
 void pgFillAllvram(unsigned long color);
 
 void pgCopyScreen(void);
+void pgSetMenuFbMode(int enabled);
 
 void pgDrawFrame(unsigned long x1, unsigned long y1, unsigned long x2, unsigned long y2, unsigned long color);
 void pgFillBox(unsigned long x1, unsigned long y1, unsigned long x2, unsigned long y2, unsigned long color);
@@ -83,7 +90,7 @@ extern u32 now_tick;
 
 //optimize
 #ifndef WIN32
-//long”z—ñ‚ğƒRƒs[B”z—ñ‹«ŠE‚Í4ƒoƒCƒgƒAƒ‰ƒCƒ“‚³‚ê‚Ä‚¢‚é•K—v‚ ‚è
+//longé…åˆ—ã‚’ã‚³ãƒ”ãƒ¼ã€‚é…åˆ—å¢ƒç•Œã¯4ãƒã‚¤ãƒˆã‚¢ãƒ©ã‚¤ãƒ³ã•ã‚Œã¦ã„ã‚‹å¿…è¦ã‚ã‚Š
 static inline void __memcpy4(void *d, void *s, unsigned long c)
 {
 	unsigned long *dl=(unsigned long *)d;
@@ -92,7 +99,7 @@ static inline void __memcpy4(void *d, void *s, unsigned long c)
 }
 
 
-//long”z—ñ‚ÉƒZƒbƒgB”z—ñ‹«ŠE‚Í4ƒoƒCƒgƒAƒ‰ƒCƒ“‚³‚ê‚Ä‚¢‚é•K—v‚ ‚è
+//longé…åˆ—ã«ã‚»ãƒƒãƒˆã€‚é…åˆ—å¢ƒç•Œã¯4ãƒã‚¤ãƒˆã‚¢ãƒ©ã‚¤ãƒ³ã•ã‚Œã¦ã„ã‚‹å¿…è¦ã‚ã‚Š
 static inline void __memset4(void *d, unsigned long v, unsigned long c)
 {	
 	unsigned long *dl=(unsigned long *)d;		
@@ -100,8 +107,8 @@ static inline void __memset4(void *d, unsigned long v, unsigned long c)
 }
 
 
-//long”z—ñ‚ğƒRƒs[B”z—ñ‹«ŠE‚Í4ƒoƒCƒgƒAƒ‰ƒCƒ“‚³‚ê‚Ä‚¢‚é•K—v‚ ‚è
-//ƒRƒ“ƒpƒCƒ‰‚ÌÅ“K‰»‚É‚æ‚Á‚Ä—\Šú‚µ‚È‚¢ƒR[ƒh‚ª¶¬‚³‚ê‚é‚½‚ßA\•ª‚É’ˆÓ‚Ì‚±‚ÆB
+//longé…åˆ—ã‚’ã‚³ãƒ”ãƒ¼ã€‚é…åˆ—å¢ƒç•Œã¯4ãƒã‚¤ãƒˆã‚¢ãƒ©ã‚¤ãƒ³ã•ã‚Œã¦ã„ã‚‹å¿…è¦ã‚ã‚Š
+//ã‚³ãƒ³ãƒ‘ã‚¤ãƒ©ã®æœ€é©åŒ–ã«ã‚ˆã£ã¦äºˆæœŸã—ãªã„ã‚³ãƒ¼ãƒ‰ãŒç”Ÿæˆã•ã‚Œã‚‹ãŸã‚ã€ååˆ†ã«æ³¨æ„ã®ã“ã¨ã€‚
 static inline void __memcpy4aa(void *d, void *s, unsigned long c)
 {
 	unsigned long wk0,wk1,wk2,wk3;
@@ -133,10 +140,10 @@ static inline void __memcpy4aa(void *d, void *s, unsigned long c)
 	);
 }
 
-//long”z—ñ‚ğƒRƒs[B”z—ñ‹«ŠE‚Í4ƒoƒCƒgƒAƒ‰ƒCƒ“‚³‚ê‚Ä‚¢‚é•K—v‚ ‚è
-//s,d‚ÍQÆ“n‚µˆµ‚¢‚É‚È‚é‚Ì‚ÅAƒŠƒ^[ƒ“Œã‚Í•ÏX‚³‚ê‚Ä‚¢‚é‚Æl‚¦‚½‚Ù‚¤‚ª—Ç‚¢
-//ƒRƒ“ƒpƒCƒ‰‚ÌÅ“K‰»‚É‚æ‚Á‚Ä—\Šú‚µ‚È‚¢ƒR[ƒh‚ª¶¬‚³‚ê‚é‚½‚ßA\•ª‚É’ˆÓ‚Ì‚±‚ÆB__memcpy4‚Ì‚Ù‚¤‚ªˆÀ‘SB
-//‚Æ‚¢‚¢‚Ü‚·‚©c‚Å‘‚¢‚Ä‚à‘S‘R•Ï‚í‚ç‚È‚¢‚æ‚¤‚ÈB¶Şİ¶Ş¯À‚Ì‚ÉB
+//longé…åˆ—ã‚’ã‚³ãƒ”ãƒ¼ã€‚é…åˆ—å¢ƒç•Œã¯4ãƒã‚¤ãƒˆã‚¢ãƒ©ã‚¤ãƒ³ã•ã‚Œã¦ã„ã‚‹å¿…è¦ã‚ã‚Š
+//s,dã¯å‚ç…§æ¸¡ã—æ‰±ã„ã«ãªã‚‹ã®ã§ã€ãƒªã‚¿ãƒ¼ãƒ³å¾Œã¯å¤‰æ›´ã•ã‚Œã¦ã„ã‚‹ã¨è€ƒãˆãŸã»ã†ãŒè‰¯ã„
+//ã‚³ãƒ³ãƒ‘ã‚¤ãƒ©ã®æœ€é©åŒ–ã«ã‚ˆã£ã¦äºˆæœŸã—ãªã„ã‚³ãƒ¼ãƒ‰ãŒç”Ÿæˆã•ã‚Œã‚‹ãŸã‚ã€ååˆ†ã«æ³¨æ„ã®ã“ã¨ã€‚__memcpy4ã®ã»ã†ãŒå®‰å…¨ã€‚
+//ã¨ã„ã„ã¾ã™ã‹cã§æ›¸ã„ã¦ã‚‚å…¨ç„¶å¤‰ã‚ã‚‰ãªã„ã‚ˆã†ãªã€‚ï½¶ï¾ï¾ï½¶ï¾ï½¯ï¾€ã®ã«ã€‚
 static inline void __memcpy4a(unsigned long *d, unsigned long *s, unsigned long c)
 {
 	unsigned long wk,counter;

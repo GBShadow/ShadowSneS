@@ -1,16 +1,16 @@
 TARGET = snes9xTYL
 
 ifdef ME_ACTIVE
-EMUNAME_VERSION = Snes9xTYLmecm 0.4.2 Mod
+EMUNAME_VERSION = ShadowSneS ME
 else
-EMUNAME_VERSION = Snes9xTYLcm 0.4.2 Mod
+EMUNAME_VERSION = ShadowSneS
 endif
 
-INCDIR = psp psp/me psp/openspc++ psp/adhoc danzeff
+INCDIR = psp psp/me psp/openspc++ psp/adhoc danzeff psp/assets psp/core psp/platform psp/ui psp/features/library psp/features/menu
 
 CFLAGS = -O2 -G0 -Wall -pipe \
 	-flto -fsingle-precision-constant \
-	-DFW3X -DEMUNAME_VERSION="\"$(EMUNAME_VERSION)\""
+	-DFW3X "-DEMUNAME_VERSION=\"$(EMUNAME_VERSION)\""
 LDFLAGS = -fwhole-program
 
 ifndef ME_ACTIVE
@@ -33,6 +33,8 @@ EXTRA_TARGETS = EBOOT.PBP
 # use my own target - thx to zelurker for pointing this to me in neocdpsp ;-)
 PSP_EBOOT_TITLE = $(EMUNAME_VERSION)
 PSP_EBOOT_ICON = data/icon0.png
+PSP_EBOOT_PIC0 = data/pic0.png
+PSP_EBOOT_PIC1 = data/pic1.png
  
 # Object files
 PSP_OBJECTS = apu.o apudebug.o c4.o c4emu.o cheats.o cheats2.o clip.o \
@@ -43,9 +45,35 @@ PSP_OBJECTS = apu.o apudebug.o c4.o c4emu.o cheats.o cheats2.o clip.o \
 	tile.o tile_org.o tile_sw.o tile_psp.o unzip.o
 	#sound_mips.o snaporig.o 
 
-PLATFORMOBJ = psp/blitter.o psp/config.o psp/decrypt.o psp/filer.o \
-	psp/imageio.o psp/img_jpeg.o psp/math.o psp/menu.o psp/menu_fx.o \
-	psp/me/mem64.o psp/psp.o psp/psp_ui.o psp/psplib.o psp/pg.o psp/psp_msg.o
+PLATFORMOBJ = psp/blitter.o psp/config.o psp/core/crc32.o psp/core/hacks_db.o \
+	psp/core/savedata_layout.o psp/core/library_filter.o psp/cover.o psp/decrypt.o \
+	psp/features/library/library_ui.o psp/features/library/library_modals.o \
+	psp/features/library/folder_picker.o psp/features/library/library_state.o \
+	psp/features/library/library_glyphs.o \
+	psp/features/menu/menu_fileviewer.o psp/features/menu/menu_music.o \
+	psp/features/menu/menu_about.o psp/features/menu/menu_debug.o \
+	psp/features/menu/menu_inputs.o psp/features/menu/menu_cheats.o \
+	psp/features/menu/menu_state_browser.o psp/features/menu/menu_state_browser_crud.o \
+	psp/features/menu/menu_options_video.o psp/features/menu/menu_options_video_fx.o \
+	psp/features/menu/menu_options_audio_misc.o psp/features/menu/menu_options_audio_misc2.o \
+	psp/features/menu/menu_shell.o psp/features/menu/menu_shell_ui.o \
+	psp/features/menu/menu_dialogs.o \
+	psp/help_data.o psp/imageio.o psp/img_jpeg.o psp/library_meta.o psp/math.o \
+	psp/menu_fx.o psp/metadata.o psp/me/mem64.o psp/platform/fs_port_psp.o \
+	psp/platform/psp_settings_io.o psp/platform/psp_savedata.o \
+	psp/platform/psp_state.o psp/platform/psp_beep_audio.o \
+	psp/platform/psp_usb.o psp/platform/psp_netplay_sync.o \
+	psp/platform/psp_sys.o psp/platform/display_hal.o psp/platform/input_hal.o \
+	psp/ui/font_bitmap.o psp/ui/draw_primitives.o psp/ui/image_blit.o \
+	psp/font.o psp/fontNaga12.o \
+	psp/platform/app_globals.o psp/platform/app_psp_input.o psp/platform/app_psp_init.o \
+	psp/platform/app_audio_me.o psp/platform/app_audio_debug.o psp/platform/app_audio_thread.o \
+	psp/platform/app_s9x_bridge.o psp/platform/app_s9x_bridge_display.o \
+	psp/features/viewer/app_osk_scroll.o psp/features/viewer/app_scroll_message.o \
+	psp/features/rom/app_rom_lifecycle.o \
+	psp/psp.o psp/psp_ui.o psp/psplib.o \
+	psp/psp_msg.o psp/message.o
+
 
 MEOBJ =	psp/MediaEngine.o psp/mediaengineprx/me.o
 
