@@ -4,7 +4,7 @@
 #include "menu_options_audio_misc.h"
 #include "menu_internal.h"
 
-extern int os9x_cpuclock, os9x_apuenabled, os9x_sndfreq, os9x_apu_ratio;
+extern int os9x_cpuclock, os9x_apuenabled, os9x_sndfreq, os9x_apu_ratio, os9x_audio_volume;
 extern int os9x_autosavesram, os9x_menumusic, os9x_menufx, os9x_menupadbeep;
 extern int os9x_autostart, os9x_osk, os9x_autosavetimer;
 extern int os9x_lowbat, os9x_usballowed, os9x_timezone, os9x_daylsavings;
@@ -377,6 +377,53 @@ int menu_apuratio(char *mode) {
 			 }  SNAPSHOT_CODE()
     }
     //swap screen
+		pgScreenFlipV2();
+	}
+	return retval;
+}
+
+int menu_soundvolume(char *mode) {
+	int retval = 0;
+	int to_exit = 0;
+	int new_value = os9x_audio_volume;
+	if (mode) {
+		sprintf(mode, "%d%%", os9x_audio_volume);
+		return 0;
+	}
+	menu_panel_pos = 479;
+	menu_cnt2 = 0;
+	for (;;) {
+		menu_basic(2 + to_exit);
+		if (!g_bLoop) { retval = 1; break; }
+		sprintf(str_tmp, "%d%%", new_value);
+		mh_printLimit(menu_panel_pos + 5, 104, 479, 272, str_tmp, COLOR_PIXEL_ACCENT);
+		mh_printLimit(menu_panel_pos + 5, 130, 479, 272, s9xTYL_msg[MENU_CHANGE_VALUE], PANEL_TEXTCMD_COL);
+		mh_printLimit(menu_panel_pos + 5, 130, 479, 272, SJIS_UP " " SJIS_DOWN, PANEL_BUTTONCMD_COL);
+		mh_printLimit(menu_panel_pos + 5, 142, 479, 272, s9xTYL_msg[MENU_CANCEL_VALIDATE], PANEL_TEXTCMD_COL);
+		sprintf(str_tmp, SJIS_LEFT " %s              %s", os9x_btn_negative_str, os9x_btn_positive_str);
+		mh_printLimit(menu_panel_pos + 5, 142, 479, 272, str_tmp, PANEL_BUTTONCMD_COL);
+		if (to_exit) {
+			if (menu_panel_pos >= 479) return 0;
+		} else {
+			if (new_pad & (os9x_btn_negative_code | PSP_CTRL_LEFT)) {
+				os9x_beep1();
+				to_exit = 1;
+				menu_cnt2 = 0;
+			} else if (new_pad & os9x_btn_positive_code) {
+				os9x_beep1();
+				to_exit = 1;
+				menu_cnt2 = 0;
+				os9x_audio_volume = new_value;
+			} else if (new_pad & PSP_CTRL_DOWN) {
+				if (new_value > 0) { new_value -= 10; if (new_value < 0) new_value = 0; MENU_CHGVAL(); }
+			} else if (new_pad & PSP_CTRL_UP) {
+				if (new_value < 100) { new_value += 10; if (new_value > 100) new_value = 100; MENU_CHGVAL(); }
+			} else if (new_pad & PSP_CTRL_TRIANGLE) {
+				new_value = 100;
+			} else if (new_pad & PSP_CTRL_SELECT) {
+				if (os9x_menumusic) { menu_stopmusic(); menu_startmusic(); }
+			} SNAPSHOT_CODE()
+		}
 		pgScreenFlipV2();
 	}
 	return retval;

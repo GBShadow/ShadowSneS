@@ -21,12 +21,13 @@
 #include <string.h>
 #endif
 
-#define INPUTSMENU_ITEMS 20
+extern int os9x_autofire_preset;
 int inputs_up,inputs_down,inputs_left,inputs_right,inputs_A,inputs_B,inputs_X,inputs_Y;
 int inputs_TL,inputs_TR,inputs_START,inputs_SELECT,inputs_MENU,inputs_TURBO;
 int inputs_FSKIPINC,inputs_FSKIPDEC,inputs_GFXENGINE;
 int inputs_SAVE_STATE,inputs_LOAD_STATE;
 menu_time_t os9xpsp_inputsmenu[INPUTSMENU_ITEMS]={
+	{"Autofire : ",-1,NULL,&os9x_autofire_preset,6,{0,1,2,3,4,5},0,{"Desl.","A / B","X / Y","A/B/X/Y","L / R","Todos"}},
 	{"Analogico no d-pad : ",-1,NULL,&os9x_inputs_analog,2,{0,1},0,{"Sim","Nao"}},
 	{"CIMA : ",-1,NULL,&inputs_up,23,{0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22},0,{"CIMA(pad)","BAIXO(pad)","ESQ(pad)","DIR(pad)","TRIANGULO","CIRCULO","X","QUADRADO","START","SELECT","LTrg","RTrg","CIMA(anal)","BAIXO(anal)","ESQ(anal)","DIR(anal)","LTrg+RTrg","LTrg+START","RTrg+START","LTrg+SELECT","RTrg+SELECT","START+SELECT","Nenhum"}},
 	{"BAIXO : ",-1,NULL,&inputs_down,23,{0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22},0,{"CIMA(pad)","BAIXO(pad)","ESQ(pad)","DIR(pad)","TRIANGULO","CIRCULO","X","QUADRADO","START","SELECT","LTrg","RTrg","CIMA(anal)","BAIXO(anal)","ESQ(anal)","DIR(anal)","LTrg+RTrg","LTrg+START","RTrg+START","LTrg+SELECT","RTrg+SELECT","START+SELECT","Nenhum"}},

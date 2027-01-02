@@ -12,6 +12,7 @@ void show_usbinfo(void);
 int menu_clockspeed(char *mode);
 int menu_soundmode(char *mode);
 int menu_soundfreq(char *mode);
+int menu_soundvolume(char *mode);
 int menu_apuratio(char *mode);
 int menu_autosaveUpdSRAM(char *mode);
 int menu_menumusic(char *mode);

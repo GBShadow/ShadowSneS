@@ -1,4 +1,6 @@
 #include "platform/app_module_common.h"
+#include "core/input_autofire.h"
+extern int os9x_autofire_preset;
 void update_pad(){
 	SceCtrlData	ctl;
 	int i,j;
@@ -84,6 +86,11 @@ void update_pad(){
 
 	os9x_specialaction=os9x_snespad&0xFFFF0000;
 	os9x_snespad&=0xFFFF;
+	if (os9x_autofire_preset > 0) {
+		static unsigned int autofire_tick = 0;
+		unsigned int mask = input_autofire_mask_from_preset(os9x_autofire_preset);
+		os9x_snespad = (int)input_autofire_apply((unsigned int)os9x_snespad, mask, autofire_tick++, 6u);
+	}
 
 	// NET STUFF HERE
 	//  Standard PACKET is 8 bytes.

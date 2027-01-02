@@ -7,7 +7,7 @@
 extern "C" {
 #endif
 
-#define INPUTSMENU_ITEMS 20
+#define INPUTSMENU_ITEMS 21
 extern menu_time_t os9xpsp_inputsmenu[INPUTSMENU_ITEMS];
 int show_inputsmenu(char *mode);
 

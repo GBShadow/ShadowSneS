@@ -9,7 +9,7 @@ extern "C" {
 
 #define MENU_XMB_ICONS_NB 8
 #define MENU_XMB_CHEATS 6
-#define MENU_XMB_ENTRIES_NB 49
+#define MENU_XMB_ENTRIES_NB 50
 
 typedef struct {
 	int menu_family_id;

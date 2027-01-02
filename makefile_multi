@@ -38,15 +38,15 @@ PSP_EBOOT_PIC1 = data/pic1.png
  
 # Object files
 PSP_OBJECTS = apu.o apudebug.o c4.o c4emu.o cheats.o cheats2.o clip.o \
-	cpu.o cpuexec_opti.o cpuops.o data.o debug.o dma.o dsp1.o \
+	cpu.o cpuexec_opti.o cpuops.o data.o debug.o dma.o dsp1.o exhirom.o \
 	fxdbg.o fxemu.o fxinst.o gfx_mode7.o gfx.o gfx_org.o gfx_psp.o gfx_psp_fix.o \
-	globals.o loadzip.o memmap.o ppu.o sa1.o sa1cpu.o sdd1.o sdd1emu.o \
+	globals.o loadzip.o memmap.o obc1.o ppu.o sa1.o sa1cpu.o sdd1.o sdd1emu.o \
 	snapshot.o snes9x.o spc700.o spc7110.o srtc.o soundux.o \
 	tile.o tile_org.o tile_sw.o tile_psp.o unzip.o
 	#sound_mips.o snaporig.o 
 
 PLATFORMOBJ = psp/blitter.o psp/config.o psp/core/crc32.o psp/core/hacks_db.o \
-	psp/core/savedata_layout.o psp/core/library_filter.o psp/cover.o psp/decrypt.o \
+	psp/core/savedata_layout.o psp/core/library_filter.o psp/core/input_autofire.o psp/cover.o psp/decrypt.o \
 	psp/features/library/library_ui.o psp/features/library/library_modals.o \
 	psp/features/library/folder_picker.o psp/features/library/library_state.o \
 	psp/features/library/library_glyphs.o \
@@ -65,7 +65,7 @@ PLATFORMOBJ = psp/blitter.o psp/config.o psp/core/crc32.o psp/core/hacks_db.o \
 	psp/platform/psp_usb.o psp/platform/psp_netplay_sync.o \
 	psp/platform/psp_sys.o psp/platform/display_hal.o psp/platform/input_hal.o \
 	psp/ui/font_bitmap.o psp/ui/draw_primitives.o psp/ui/image_blit.o \
-	psp/font.o psp/fontNaga12.o \
+	psp/font.o psp/fontNaga12.o psp/fontLatin1.o \
 	psp/platform/app_globals.o psp/platform/app_psp_input.o psp/platform/app_psp_init.o \
 	psp/platform/app_audio_me.o psp/platform/app_audio_debug.o psp/platform/app_audio_thread.o \
 	psp/platform/app_s9x_bridge.o psp/platform/app_s9x_bridge_display.o \

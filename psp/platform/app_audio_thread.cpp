@@ -1,4 +1,6 @@
 #include "platform/app_module_common.h"
+#include "core/input_autofire.h"
+extern int os9x_audio_volume;
 static int S9xProcessSound (SceSize ,void *) {
 	int i;
 #ifndef ME_SOUND
@@ -38,7 +40,8 @@ static int S9xProcessSound (SceSize ,void *) {
 		p->mixsample_flag=1;
 
 		if ((os9x_apuenabled==2)&&(!os9x_paused)) {
-			sceAudioOutputPannedBlocking( (stSoundStatus.sound_fd), MAXVOLUME, MAXVOLUME, (char*)((int)SoundBuffer[i]|0x00000000));
+			int vol = os9x_audio_volume_scale(MAXVOLUME, os9x_audio_volume);
+			sceAudioOutputPannedBlocking( (stSoundStatus.sound_fd), vol, vol, (char*)((int)SoundBuffer[i]|0x00000000));
 		} else {
 			// [Shoey] Uncommented next 2 lines
 			//memset((char*)SoundBuffer[current_SoundBuffer],0,sample_count*2);
@@ -115,7 +118,10 @@ static int S9xProcessSound (SceSize ,void *) {
 	  			}
 			}
 	  		i=current_SoundBuffer;
-  			sceAudioOutputPannedBlocking( (stSoundStatus.sound_fd), MAXVOLUME, MAXVOLUME, (char*)SoundBuffer[i]);
+			{
+				int vol = os9x_audio_volume_scale(MAXVOLUME, os9x_audio_volume);
+  				sceAudioOutputPannedBlocking( (stSoundStatus.sound_fd), vol, vol, (char*)SoundBuffer[i]);
+			}
   			current_SoundBuffer^=1;
 		} else {
   			//memset((char*)SoundBuffer[current_SoundBuffer],0,sample_count*2);

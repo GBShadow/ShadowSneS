@@ -13,6 +13,7 @@ int pg_init_with_bg = 0;
 /* Font data provided by separately compiled assets. */
 extern const unsigned char font[];
 extern const unsigned char hankaku_font12[];
+extern const unsigned char latin1_font12[96 * 12];
 extern const unsigned short zenkaku_font12[82548];
 #ifndef HOST_TEST_BUILD
 static void pgPutChar(unsigned long x, unsigned long y, unsigned long color,
@@ -62,6 +63,27 @@ static void Draw_Char_Hankaku(int x, int y, unsigned char c, int col,
 	else if (ch < 0xa0) ch = 0;
 	else ch -= 0x40;
 	fnt = (unsigned char *)&hankaku_font12[ch * 12];
+	if (vbuff) vr = &vbuff[y * pitch + x];
+	else { vr = (unsigned short *)pgGetVramAddr(x, y); pitch = LINESIZE; }
+	for (y1 = 0; y1 < 12; y1++) {
+		pt = *fnt++;
+		for (x1 = 0; x1 < 6; x1++) {
+			if (pt & 1)
+				vr[y1 * pitch + x1] = (unsigned short)col;
+			pt = pt >> 1;
+		}
+	}
+}
+
+static void Draw_Char_Latin1(int x, int y, unsigned char code, int col,
+	unsigned short *vbuff, int pitch)
+{
+	unsigned short *vr;
+	const unsigned char *fnt;
+	unsigned char pt;
+	int x1, y1;
+	if (code < 0xA0) return;
+	fnt = &latin1_font12[(code - 0xA0) * 12];
 	if (vbuff) vr = &vbuff[y * pitch + x];
 	else { vr = (unsigned short *)pgGetVramAddr(x, y); pitch = LINESIZE; }
 	for (y1 = 0; y1 < 12; y1++) {
@@ -159,6 +181,16 @@ static int mh_print_buff(int x, int y, int Mx, int My, const char *str, int col,
 			}
 			x += 12;
 			bef = 0;
+		} else if ((ch == 0xC2 || ch == 0xC3) &&
+			((unsigned char)str[0] >= 0x80 && (unsigned char)str[0] <= 0xBF)) {
+			unsigned char next = (unsigned char)*str++;
+			unsigned char latin1 = (unsigned char)(((ch & 0x03) << 6) | (next & 0x3F));
+			if (latin1 >= 0xA0) {
+				if ((x + 6 <= Mx) && (y + 12 <= My) && (x >= 0) && (y >= 0)) {
+					Draw_Char_Latin1(x, y, latin1, col, vbuff, pitch);
+				}
+				x += 6;
+			}
 		} else {
 			if (((ch >= 0x80) && (ch < 0xa0)) || (ch >= 0xe0)) {
 				bef = ch;
@@ -210,6 +242,10 @@ int mh_length(const char *str)
 		if (bef != 0) {
 			len += 12;
 			bef = 0;
+		} else if ((ch == 0xC2 || ch == 0xC3) &&
+			((unsigned char)str[0] >= 0x80 && (unsigned char)str[0] <= 0xBF)) {
+			str++;
+			len += 6;
 		} else {
 			if (((ch >= 0x80) && (ch < 0xa0)) || (ch >= 0xe0)) {
 				bef = ch;
@@ -235,6 +271,13 @@ int mh_trimlength(const char *str)
 			if (len > 480) return old_pos;
 			old_pos = pos;
 			bef = 0;
+		} else if ((ch == 0xC2 || ch == 0xC3) &&
+			((unsigned char)str[0] >= 0x80 && (unsigned char)str[0] <= 0xBF)) {
+			str++;
+			pos++;
+			len += 6;
+			if (len > 480) return old_pos;
+			old_pos = pos;
 		} else {
 			if (((ch >= 0x80) && (ch < 0xa0)) || (ch >= 0xe0)) {
 				bef = ch;

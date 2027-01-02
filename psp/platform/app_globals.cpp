@@ -106,6 +106,8 @@ int os9x_BG0,os9x_BG1,os9x_BG2,os9x_BG3,os9x_OBJ,os9x_easy,os9x_hack,os9x_applyh
 int os9x_SA1_exec;
 
 int os9x_inputs[32],os9x_inputs_analog;
+int os9x_audio_volume = 100;
+int os9x_autofire_preset = 0;
 int os9x_snespad,os9x_oldsnespad,os9x_specialaction,os9x_specialaction_old;
 int os9x_netsnespad[NET_DELAY][5];
 int os9x_netcrc32[NET_DELAY][5];
