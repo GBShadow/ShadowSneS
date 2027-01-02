@@ -1,0 +1,78 @@
+{
+  "events": [
+    {
+      "type": "question_batch",
+      "questions": [
+        "Como você quer adaptar o esquema de cores do ShadowGBA para o ShadowSneS?",
+        "Quais partes visuais devem entrar nesta redesign mantendo a estrutura atual do ShadowSneS?",
+        "Qual caminho prefere para os efeitos visuais de fundo do menu (menu_fx.c)?",
+        "Qual deve ser o escopo de idioma e convenção de controles/rótulos nesta mudança?"
+      ]
+    },
+    {
+      "type": "question_batch",
+      "questions": [
+        "Qual referência de personalidade SNES deve guiar o novo esquema de cores?",
+        "Como você quer tratar os painéis existentes (menu, filer, diálogos) e os ícones das categorias XMB?",
+        "Que sensação o ShadowSneS deve transmitir ao abrir (considerando uso real na tela pequena do PSP 480x272)?"
+      ]
+    },
+    {
+      "type": "directions_presented",
+      "options": [
+        {
+          "name": "A — Indigo Pixel",
+          "concept": "Irmão direto do ShadowGBA: superfícies índigo-grafite (#0d0c18/#151326), bordas #2e294d, destaque lavanda #9b72ff e grade pixelada sutil.",
+          "rationale": "Máxima coesão direta lado a lado com o ShadowGBA e maior legibilidade em 480x272."
+        },
+        {
+          "name": "B — Velvet Cartridge",
+          "concept": "Fundo berinjela/índigo mais rico (#0b0816), scanlines leves + partículas violeta e micro-acento #ff6bb5.",
+          "rationale": "Mais personalidade CRT 16-bit, porém com maior risco de banding em BGR555."
+        },
+        {
+          "name": "C — Studio Gray 1991",
+          "concept": "Hardware SNES US: grafite neutro (#121216), molduras prateadas e roxo #8d63e0.",
+          "rationale": "Diferencia mais do fundo azul do ShadowGBA e evoca a carcaça cinza clássica."
+        }
+      ]
+    },
+    {
+      "type": "question_batch",
+      "questions": [
+        "Qual direção criativa você aprova para o ShadowSneS?",
+        "Quais recursos da Biblioteca do ShadowGBA devem entrar na nova lista de jogos (filer.c)?",
+        "Como a capa da lista deve tratar os snapshots .jpg que o ShadowSneS já salva em SaveDir/?",
+        "Em qual idioma devem aparecer os rótulos da nova lista de jogos?"
+      ]
+    },
+    {
+      "type": "approval",
+      "actor": "user",
+      "stage": "direction",
+      "evidence": "A1: (Recommended) A — Indigo Pixel (irmão direto do ShadowGBA: #0d0c18, painel #151326, lavanda #9b72ff, grade sutil)"
+    },
+    {
+      "type": "approval",
+      "actor": "user",
+      "stage": "identity",
+      "evidence": "pode implementar (após apresentação de .design/tokens.json e preview visual Indigo Pixel)"
+    },
+    {
+      "type": "approval",
+      "actor": "user",
+      "stage": "ux",
+      "evidence": "pode implementar (após apresentação de .design/ux-plan.md e preview das 4 telas)"
+    },
+    {
+      "type": "approval",
+      "actor": "user",
+      "stage": "implementation",
+      "evidence": "pode implementar"
+    },
+    {
+      "type": "implementation_started",
+      "note": "Implementação autorizada explicitamente pelo usuário após aprovações."
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "approvals": {
+    "direction": {
+      "approved": true,
+      "approvedAt": "2027-01-01T23:34:00-03:00",
+      "note": "Usuário aprovou explicitamente a direção A — Indigo Pixel (#0d0c18 / #151326 / #2e294d / #9b72ff / #f2eef7) e expandiu o escopo para incluir a Biblioteca split-pane completa do ShadowGBA."
+    },
+    "identity": {
+      "approved": true,
+      "approvedAt": "2027-01-01T23:38:38-03:00",
+      "note": "Usuário aprovou tokens Indigo Pixel (.design/tokens.json) e kit de artes ao autorizar 'pode implementar'."
+    },
+    "ux": {
+      "approved": true,
+      "approvedAt": "2027-01-01T23:38:38-03:00",
+      "note": "Usuário aprovou o plano de UX (.design/ux-plan.md) — Biblioteca split-pane, Library Options, menu XMB, FX grade e modais."
+    },
+    "implementation": {
+      "approved": true,
+      "approvedAt": "2027-01-01T23:38:38-03:00",
+      "note": "Autorização explícita do usuário: 'pode implementar'."
+    }
+  },
+  "releaseApproved": false,
+  "decisions": [
+    {
+      "stage": "discovery",
+      "date": "2027-01-01",
+      "summary": "Briefing concluído com 2 rodadas iniciais + 1 rodada de confirmação do escopo de Biblioteca (capa PNG + metadados TXT + favoritos/recentes/playtime + modal Library Options em inglês)."
+    },
+    {
+      "stage": "direction",
+      "date": "2027-01-01",
+      "summary": "Direção aprovada: A — Indigo Pixel (SNES US escuro, irmão direto do ShadowGBA)."
+    },
+    {
+      "stage": "implementation",
+      "date": "2027-01-01",
+      "summary": "Identidade, UX e autorização de implementação aprovados pelo usuário."
+    }
+  ]
+}

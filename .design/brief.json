@@ -1,0 +1,80 @@
+{
+  "product": "ShadowSneS — emulador de Super Nintendo (SNES) para PSP (fork do Snes9xTYL)",
+  "problem": "A UI atual ainda usa cores neon/legadas e artes do Snes9xTYL, quebrando a coesão visual com o outro emulador da família (ShadowGBA) no PSP.",
+  "audience": "Jogador de SNES no PSP (tela nativa 480x272) que também usa o ShadowGBA e quer uma experiência visual coesa entre os emuladores.",
+  "goals": [
+    "Manter coesão de identidade com o ShadowGBA (mesmo estilo pixel-art e disciplina de contraste)",
+    "Preservar a estrutura/layout atual do ShadowSneS (menu horizontal estilo XMB, painel lateral deslizante, filer e modais)",
+    "Diferenciar o emulador SNES com paleta escura grafite/índigo + lavanda/roxo inspirada no SNES US",
+    "Substituir o efeito 3D colorido (menu_fx.c) por um efeito sutil alinhado à estética do ShadowGBA",
+    "Renovar artes XMB e abertura (ICON0, PIC0, PIC1, SPLASH) no estilo pixel-art do ShadowGBA",
+    "Reformular a lista de jogos (filer.c) no layout split-pane do ShadowGBA exibindo capa e informações das ROMs"
+  ],
+  "coreFlows": [
+    "Abrir o app pelo XMB do PSP (ICON0, PIC0, PIC1) e tela de abertura (SPLASH)",
+    "Navegar no menu horizontal XMB e ajustar opções no painel lateral deslizante (menu.c)",
+    "Selecionar ROMs no navegador de arquivos (filer.c)",
+    "Ler confirmações, alertas e entrada de códigos nos modais (psp_ui.c)"
+  ],
+  "constraints": [
+    "Hardware PSP com framebuffer nativo 480x272 em 15-bit BGR555 (pg.h)",
+    "Manter a arquitetura/layout atual sem reescrever o desenho estrutural do emulador",
+    "Manter os textos e idioma atuais do ShadowSneS nesta etapa (foco exclusivo em estilo, cores, efeitos e artes)",
+    "Não quebrar a compilação com PSPSDK nem alterar o núcleo de emulação"
+  ],
+  "references": [
+    "ShadowGBA (../ShadowGBA/docs/DESIGN.md) — Identidade Pixel GBA: fundo #050d18, painel #0a1828, borda #1e3a55, tinta #f4ecd8, muted #c9bf9e, acento âmbar #f5a623/#e08a14, ok #7bc96f, perigo #e05545; artes ICON0 144x80, PIC0 310x180, PIC1 480x272, SPLASH 480x272."
+  ],
+  "differentiation": "Irmão direto do ShadowGBA com estética pixel-art polida e nostálgica de 16-bit, mas imediatamente reconhecível como SNES pelo fundo grafite/índigo escuro e acento lavanda/roxo (SNES US) no lugar do azul meia-noite + âmbar.",
+  "personality": "Polido, nostálgico, 16-bit premium em ambiente escuro, calmo e legível em 480x272.",
+  "answeredQuestions": [
+    {
+      "question": "Como você quer adaptar o esquema de cores do ShadowGBA para o ShadowSneS?",
+      "answer": "Trocar também o fundo para combinar com o SNES (ex.: grafite/índigo escuro inspirado no SNES/Super Famicom) mantendo a estética pixel-art."
+    },
+    {
+      "question": "Quais partes visuais devem entrar nesta redesign mantendo a estrutura atual do ShadowSneS?",
+      "answer": "Artes XMB e abertura (ICON0, PIC0, PIC1, SPLASH) no estilo pixel-art do ShadowGBA; além de atualizar cores/bordas/destaques de menu.c, filer.c e psp_ui.c e recolorir os ícones atuais das categorias para a nova paleta."
+    },
+    {
+      "question": "Qual caminho prefere para os efeitos visuais de fundo do menu (menu_fx.c)?",
+      "answer": "Substituir o 3D colorido por um efeito sutil alinhado ao ShadowGBA (ex.: grade pixelada, scanlines suaves ou partículas na cor de destaque)."
+    },
+    {
+      "question": "Qual deve ser o escopo de idioma e convenção de controles/rótulos nesta mudança?",
+      "answer": "Manter os textos/idioma atuais do ShadowSneS nesta etapa e focar só no visual, cores, efeitos e artes."
+    },
+    {
+      "question": "Qual referência de personalidade SNES deve guiar o novo esquema de cores?",
+      "answer": "SNES US — grafite/índigo bem escuro (#0d0c18) com acento lavanda/roxo (#9b72ff / #7e52e8) e creme suave."
+    },
+    {
+      "question": "Como você quer tratar os painéis existentes (menu, filer, diálogos) e os ícones das categorias XMB?",
+      "answer": "Sim: atualizar também as cores/bordas/destaques de menu.c, filer.c e psp_ui.c + recolorir os ícones atuais das categorias para a nova paleta."
+    },
+    {
+      "question": "Que sensação o ShadowSneS deve transmitir ao abrir (considerando uso real na tela pequena do PSP 480x272)?",
+      "answer": "Polido e nostálgico — console 16-bit premium em ambiente escuro, calmo e legível em 480x272 na tela do PSP."
+    },
+    {
+      "question": "Escopo adicional solicitado pelo usuário",
+      "answer": "Também editar a lista de jogos no estilo do ShadowGBA mostrando a capa e as informações das ROMs."
+    },
+    {
+      "question": "Qual direção criativa você aprova para o ShadowSneS?",
+      "answer": "A — Indigo Pixel (irmão direto do ShadowGBA: #0d0c18, painel #151326, lavanda #9b72ff, grade sutil)."
+    },
+    {
+      "question": "Quais recursos da Biblioteca do ShadowGBA devem entrar na nova lista de jogos (filer.c)?",
+      "answer": "Todos: layout split-pane (lista à esquerda + capa 124x84 e detalhes à direita + badges [SNES]/[DIR]/[ZIP]), carregador covers/<rom>.png + NO_COVER pixel-art SNES, leitor covers/<rom>.txt (título, ano, gênero, dev, publisher, players, descrição), favoritos (■), recentes, tempo jogado e modal Library Options (visão, filtros por gênero/ano e busca ASCII)."
+    },
+    {
+      "question": "Como a capa da lista deve tratar os snapshots .jpg que o ShadowSneS já salva em SaveDir/?",
+      "answer": "Somente covers/<rom>.png -> NO_COVER pixel-art SNES (idêntico ao ShadowGBA, sem misturar snapshot de save)."
+    },
+    {
+      "question": "Em qual idioma devem aparecer os rótulos da nova lista de jogos?",
+      "answer": "Manter os textos da nova lista em inglês (coeso com o resto do ShadowSneS nesta etapa)."
+    }
+  ]
+}
