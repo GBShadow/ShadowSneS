@@ -71,7 +71,7 @@ void check_settings(void) {
 	os9x_hack = os9x_hack & (PPU_IGNORE_FIXEDCOLCHANGES | PPU_IGNORE_WINDOW | PPU_IGNORE_ADDSUB | PPU_IGNORE_PALWRITE | GFX_FASTMODE7 | HIRES_FIX);
 	if ((os9x_sndfreq != 11025) && (os9x_sndfreq != 22050) && (os9x_sndfreq != 33075) && (os9x_sndfreq != 44100))
 		os9x_sndfreq = 44100;
-	if (os9x_padindex > 5)
+	if (os9x_padindex < 0 || os9x_padindex > 5)
 		os9x_padindex = 0;
 #ifndef HOME_HOOK
 	{
@@ -95,9 +95,9 @@ extern "C" int save_rom_settings(int game_crc32, const char *name) {
 	char tmp_str[256];
 	int l;
 	if (game_crc32)
-		sprintf(tmp_str, "%s/PROFILES/s9xTYL_%08X.ini", LaunchDir, game_crc32);
+		snprintf(tmp_str, sizeof(tmp_str), "%s/PROFILES/s9xTYL_%08X.ini", LaunchDir, game_crc32);
 	else
-		sprintf(tmp_str, "%s/PROFILES/s9xTYL_default.ini", LaunchDir);
+		snprintf(tmp_str, sizeof(tmp_str), "%s/PROFILES/s9xTYL_default.ini", LaunchDir);
 	f = fopen(tmp_str, "wb");
 	if (!f) {
 		ErrorMsg("cannot save settings");
@@ -152,9 +152,9 @@ extern "C" int load_rom_settings(int game_crc32) {
 	char tmp_str[256], rom_name[64];
 	int l;
 	if (game_crc32)
-		sprintf(tmp_str, "%s/PROFILES/s9xTYL_%08X.ini", LaunchDir, game_crc32);
+		snprintf(tmp_str, sizeof(tmp_str), "%s/PROFILES/s9xTYL_%08X.ini", LaunchDir, game_crc32);
 	else
-		sprintf(tmp_str, "%s/PROFILES/s9xTYL_default.ini", LaunchDir);
+		snprintf(tmp_str, sizeof(tmp_str), "%s/PROFILES/s9xTYL_default.ini", LaunchDir);
 	f = fopen(tmp_str, "rb");
 	if (!f) {
 		return -1;
@@ -237,7 +237,7 @@ extern "C" int load_rom_settings(int game_crc32) {
 	check_settings();
 
 	rom_name[63] = 0;
-	sprintf(tmp_str, s9xTYL_msg[SETTINGS_FOUND], rom_name);
+	snprintf(tmp_str, sizeof(tmp_str), s9xTYL_msg[SETTINGS_FOUND], rom_name);
 	msgBoxLines(tmp_str, 30);
 	return 0;
 
@@ -249,7 +249,7 @@ extern "C" int save_settings(void) {
 	FILE *f;
 	char tmp_str[256];
 	int l;
-	sprintf(tmp_str, "%s/s9xTYL.ini", LaunchDir);
+	snprintf(tmp_str, sizeof(tmp_str), "%s/s9xTYL.ini", LaunchDir);
 	f = fopen(tmp_str, "wb");
 	if (!f) {
 		ErrorMsg("cannot save settings");
@@ -274,7 +274,7 @@ extern "C" int load_settings(void) {
 	FILE *f;
 	char tmp_str[256];
 	int l;
-	sprintf(tmp_str, "%s/s9xTYL.ini", LaunchDir);
+	snprintf(tmp_str, sizeof(tmp_str), "%s/s9xTYL.ini", LaunchDir);
 	f = fopen(tmp_str, "rb");
 	if (!f) {
 		return -1;

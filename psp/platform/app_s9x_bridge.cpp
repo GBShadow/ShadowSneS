@@ -117,7 +117,11 @@ void S9xSyncSpeed()
 		  	//wait to sync
 		  	waited = (now.tv_sec - next1.tv_sec) * 1000000 + now.tv_usec - next1.tv_usec;
 		  	while ( timercmp( &next1, &now, > ) ){
-					sceKernelLibcGettimeofday( &now, 0 );
+				long remain = (next1.tv_sec - now.tv_sec) * 1000000L + (next1.tv_usec - now.tv_usec);
+				if (remain > 2000) {
+					sceKernelDelayThread((SceUInt)(remain - 1500));
+				}
+				sceKernelLibcGettimeofday( &now, 0 );
 		  	}
 		  }
 		}
@@ -231,7 +235,6 @@ bool8 S9xInitUpdate() {
 		sceGuClear(GU_COLOR_BUFFER_BIT/*|GU_DEPTH_BUFFER_BIT*/);
 
 		sceGuFinish();
-  	sceGuSync(0,0);
 
 	}
 
@@ -346,17 +349,21 @@ static void GeCallback(int id)
 	}
 
 	s_iFrameReal++;
-	sceKernelLibcGettimeofday( &now, 0 );
 	if (os9x_showfps) {
-		diff  = (now.tv_sec - s_tvStart.tv_sec) * 1000000 + now.tv_usec - s_tvStart.tv_usec;
-		diff /= 1000000;
-		if ( diff>=2 ) {
-			fps_val = s_iFrame/diff;
-			real_fps_val = s_iFrameReal/diff;
-			s_tvStart = now;
-			s_iFrame  = 0;
-			s_iFrameReal=0;
-			g_ge_overlay_pending = 1;
+		static u32 s_last_fps_us = 0;
+		u32 now_us = sceKernelGetSystemTimeLow();
+		if (s_last_fps_us == 0) {
+			s_last_fps_us = now_us;
+		} else {
+			u32 elapsed = (now_us - s_last_fps_us) / 1000000u;
+			if (elapsed >= 2u) {
+				fps_val = s_iFrame / (int)elapsed;
+				real_fps_val = s_iFrameReal / (int)elapsed;
+				s_last_fps_us = now_us;
+				s_iFrame = 0;
+				s_iFrameReal = 0;
+				g_ge_overlay_pending = 1;
+			}
 		}
 	}
 	//MyCounter_drawCount();

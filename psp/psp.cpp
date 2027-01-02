@@ -348,10 +348,13 @@ int main(int argc,char **argv) {
 
 
 
+extern "C" int setup_callbacks(void);
+
 ////////////////////////////////////////////////////////////////////////////////////////
 //
 ////////////////////////////////////////////////////////////////////////////////////////
 static void low_level_init(){
+	setup_callbacks();
 	// init psp stuff
 	pgFillAllvram(0);
 	sceDisplaySetMode( 0, SCREEN_WIDTH, SCREEN_HEIGHT );
@@ -559,13 +562,17 @@ static int user_main(SceSize args, void* argp) {
 			os9x_specialaction|=OS9X_MENUACCESS;
 			S9xProcessEvents(false);
 #else
-			while(g_bSleep) pgWaitV();
-			pgWaitVn(60*3);//give some times to wake up, 3seconds
-			resync_var();
-			InitSoundThread();
-			if (os9x_apuenabled==2)	S9xSetSoundMute( false );
-			else S9xSetSoundMute( true );
-			*os9x_paused_ptr=0;
+			S9xSetSoundMute(true);
+			StopSoundThread();
+			while(g_bSleep && g_bLoop) pgWaitV();
+			if (g_bLoop) {
+				pgWaitVn(60*3);//give some times to wake up, 3seconds
+				resync_var();
+				InitSoundThread();
+				if (os9x_apuenabled==2)	S9xSetSoundMute( false );
+				else S9xSetSoundMute( true );
+				*os9x_paused_ptr=0;
+			}
 #endif
 		}
 #ifdef HOME_HOOK

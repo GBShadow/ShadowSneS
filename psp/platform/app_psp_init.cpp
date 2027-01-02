@@ -1,4 +1,48 @@
 #include "platform/app_module_common.h"
+
+static int exit_callback(int arg1, int arg2, void *common) {
+	(void)arg1;
+	(void)arg2;
+	(void)common;
+	g_bLoop = 0;
+	os9x_specialaction = 0;
+	return 0;
+}
+
+static int power_callback(int unknown, int pwrflags, void *common) {
+	(void)unknown;
+	(void)common;
+	if (pwrflags & (PSP_POWER_CB_POWER_SWITCH | PSP_POWER_CB_SUSPENDING)) {
+		g_bSleep = 1;
+	} else if (pwrflags & PSP_POWER_CB_RESUME_COMPLETE) {
+		g_bSleep = 0;
+	}
+	return 0;
+}
+
+static int callback_thread(SceSize args, void *argp) {
+	(void)args;
+	(void)argp;
+	int cbid = sceKernelCreateCallback("ShadowSneS Exit Callback", exit_callback, NULL);
+	if (cbid >= 0) {
+		sceKernelRegisterExitCallback(cbid);
+	}
+	cbid = sceKernelCreateCallback("ShadowSneS Power Callback", power_callback, NULL);
+	if (cbid >= 0) {
+		scePowerRegisterCallback(0, cbid);
+	}
+	sceKernelSleepThreadCB();
+	return 0;
+}
+
+extern "C" int setup_callbacks(void) {
+	int thid = sceKernelCreateThread("ShadowSneS Callback Thread", callback_thread, 0x11, 0xFA0, 0, NULL);
+	if (thid >= 0) {
+		sceKernelStartThread(thid, 0, NULL);
+	}
+	return thid;
+}
+
 extern "C" void initvar_withdefault() {
 	bg_img_num=-1; //bg will be randomized
 

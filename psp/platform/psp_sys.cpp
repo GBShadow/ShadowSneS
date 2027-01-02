@@ -100,25 +100,39 @@ extern "C" void load_background(void) {
 		sceKernelLibcGettimeofday( &now, 0 );
 		srand((now.tv_usec+now.tv_sec*1000000));
 
-		unzGetGlobalInfo(zip_file,&pglobal_info);
+		if (unzGetGlobalInfo(zip_file,&pglobal_info) != UNZ_OK || pglobal_info.number_entry == 0) {
+			unzClose(zip_file);
+			return;
+		}
 
 		if ((bg_img_num<0)||(bg_img_num>=(int)pglobal_info.number_entry)) {
-			do {
-				num=rand()%pglobal_info.number_entry;
-			} while (num==bg_img_num);
+			if (pglobal_info.number_entry == 1) {
+				num = 0;
+			} else {
+				do {
+					num=rand()%pglobal_info.number_entry;
+				} while (num==bg_img_num);
+			}
 			bg_img_num=num;
 		} else  num=bg_img_num;
 
 		unzGoToFirstFile(zip_file);
 		while (num--) {
-			unzGoToNextFile(zip_file);
+			if (unzGoToNextFile(zip_file) != UNZ_OK) {
+				unzClose(zip_file);
+				return;
+			}
 		}
 		if (unzGetCurrentFileInfo(zip_file, &unzinfo, str, sizeof(str), NULL, 0, NULL, 0) != UNZ_OK) {
+			unzClose(zip_file);
 			return;
 		}
-		unzOpenCurrentFile (zip_file);
+		if (unzOpenCurrentFile (zip_file) != UNZ_OK) {
+			unzClose(zip_file);
+			return;
+		}
 
-		sprintf(str,"%s/DATA/logo.jpg",LaunchDir);
+		snprintf(str, sizeof(str), "%s/DATA/logo.jpg", LaunchDir);
 		jpegFile=fopen(str,"wb");
 		if (!jpegFile) {
 			unzCloseCurrentFile (zip_file);
@@ -126,23 +140,30 @@ extern "C" void load_background(void) {
     	return;
     }
 		buffer=(char*)malloc(4096);
+		if (!buffer) {
+			fclose(jpegFile);
+			unzCloseCurrentFile(zip_file);
+			unzClose(zip_file);
+			return;
+		}
 		l = unzinfo.uncompressed_size;
-		for (;;) {
-			if (l>4096) {
-				unzReadCurrentFile(zip_file,(void*)(buffer), 4096, NULL);
-				fwrite(buffer,1,4096,jpegFile);
-				l-=4096;
-			} else {
-				unzReadCurrentFile(zip_file,(void*)(buffer), l, NULL);
-				fwrite(buffer,1,l,jpegFile);
+		int read_ok = 1;
+		while (l > 0) {
+			int chunk = (l > 4096) ? 4096 : l;
+			int nread = unzReadCurrentFile(zip_file, (void*)buffer, chunk, NULL);
+			if (nread <= 0) {
+				read_ok = 0;
 				break;
 			}
+			fwrite(buffer, 1, (size_t)nread, jpegFile);
+			l -= nread;
 		}
 		fclose(jpegFile);
 		unzCloseCurrentFile (zip_file);
     unzClose (zip_file);
 
 		free(buffer);
+		if (!read_ok) return;
 
 		bg_img = (IMAGE*)malloc(sizeof(IMAGE));
 		if (bg_img) {
@@ -251,7 +272,7 @@ extern "C" void getsysparam(void) {
 					}
 				}
 			} else if ((c0 & 0xF8) == 0xF0) {
-				if (i + 3 >= (int)sizeof(sVal)) break;
+				if (i + 3 >= (int)sizeof(sVal) || sVal[i + 1] == '\0' || sVal[i + 2] == '\0' || sVal[i + 3] == '\0') break;
 				i += 4;
 			} else {
 				i += 1;
@@ -265,6 +286,7 @@ extern "C" void getsysparam(void) {
 		os9x_daylsavings = iVal;
 	if (sceUtilityGetSystemParamInt(PSP_SYSTEMPARAM_ID_INT_LANGUAGE, &os9x_language) == (int)PSP_SYSTEMPARAM_RETVAL_FAIL)
 		os9x_language = PSP_SYSTEMPARAM_LANGUAGE_ENGLISH;
+	iVal = 0;
 	sceUtilityGetSystemParamInt(PSP_SYSTEMPARAM_ID_INT_UNKNOWN, &iVal);
 	if (iVal) {
 		os9x_btn_positive_code = PSP_CTRL_CROSS;
@@ -313,12 +335,12 @@ extern "C" int os9x_remove(const char *ext) {
 
 extern "C" char *os9x_shortfilename(char *filename) {
 	static char fname[256];
+	char stem[256];
 	char drive[_MAX_DRIVE + 1];
 	char dir[_MAX_DIR + 1];
 	char ext[_MAX_EXT + 1];
-	_splitpath(filename, drive, dir, fname, ext);
-	strcat(fname, ".");
-	strcat(fname, ext);
+	_splitpath(filename, drive, dir, stem, ext);
+	snprintf(fname, sizeof(fname), "%s.%s", stem, ext);
 	return fname;
 }
 
@@ -336,7 +358,7 @@ extern "C" int os9x_findhacks(int game_crc32) {
 	FILE *f;
 	int rc;
 
-	sprintf(str, "%s/DATA/snesadvance.dat", LaunchDir);
+	snprintf(str, sizeof(str), "%s/DATA/snesadvance.dat", LaunchDir);
 	f = fopen(str, "rb");
 	if (!f)
 		return 0;

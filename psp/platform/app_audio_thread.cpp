@@ -35,6 +35,10 @@ static int S9xProcessSound (SceSize ,void *) {
 	//sceKernelDelayThread(1000);
 	do {
 		if (!*thread_sound_ptr) break;
+		while (p->mixsample_flag && *thread_sound_ptr) {
+			sceKernelDelayThread(100);
+		}
+		if (!*thread_sound_ptr) break;
 		//play buffer
 		i=p->buffer_idx;
 		p->mixsample_flag=1;
@@ -62,8 +66,9 @@ static int S9xProcessSound (SceSize ,void *) {
 		u32 *src,*dst;
 
 		//check if reset or load snapshot occured
-		if (apu_init_after_load) {
-			if ((apu_init_after_load)&1) {
+		int pending_apu_init = __atomic_exchange_n(&apu_init_after_load, 0, __ATOMIC_ACQ_REL);
+		if (pending_apu_init) {
+			if (pending_apu_init & 1) {
 				S9xResetSound (TRUE);
 
 				apu_ram_save=IAPU.RAM;
@@ -81,7 +86,7 @@ static int S9xProcessSound (SceSize ,void *) {
 
     		S9xSetEchoEnable (0);
     	}
-			if ((apu_init_after_load)&2) {
+			if (pending_apu_init & 2) {
 				(IAPU.PC) = (IAPU.RAM) + (APURegisters.PC);
 
 				S9xAPUUnpackStatus ();
@@ -90,7 +95,6 @@ static int S9xProcessSound (SceSize ,void *) {
 				S9xFixSoundAfterSnapshotLoad ();
 				if (os9x_apuenabled==2) S9xSetSoundMute( false );
 			}
-			apu_init_after_load=0;
 		}
 
 		if ((os9x_apuenabled==2)&&(!os9x_paused)&&((apu_init_after_load)==0) ) {

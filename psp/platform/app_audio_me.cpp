@@ -166,7 +166,7 @@ int me_MixSound(void *pv){
 			} else { // paused or apu not enabled
 				//sprintf(me_debug_str,"a%d,p%d\n",*(p->os9x_apuenabled_ptr),*(p->os9x_paused_ptr));
 				volatile int j = 0;
-				for (int k = 0; k < 1024 * 1024; k++) j = j + 1;
+				for (int k = 0; k < 32 * 1024; k++) j = j + 1;
 			}
 
 			p->buffer_idx = next_buffer_idx;
@@ -273,7 +273,7 @@ int me_MixSound(void *pv){
 			} else { // paused or apu not enabled
 				//sprintf(me_debug_str,"a%d,p%d\n",*(p->os9x_apuenabled_ptr),*(p->os9x_paused_ptr));
 				volatile int j = 0;
-				for (int k = 0; k < 1024 * 1024; k++) j = j + 1;
+				for (int k = 0; k < 32 * 1024; k++) j = j + 1;
 			}
 
 			p->buffer_idx = next_buffer_idx;
@@ -320,6 +320,7 @@ void me_StartSound (){
 	p->buffer[2]=(uint8 *)( ((int)SoundBuffer[2])|0x40000000 );
 	p->buffer[3]=(uint8 *)( ((int)SoundBuffer[3])|0x40000000 );
 	p->buffer_idx=2;
+	p->mixsample_flag=0;
 	p->sample_count=((stSoundStatus.buffer_size))>>1;
 	p->freqratio=snd_freqratio;
 	p->os9x_apuenabled_ptr=(int*)( ((int)&os9x_apuenabled)|0x40000000);
