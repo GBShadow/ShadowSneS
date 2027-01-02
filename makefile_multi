@@ -9,9 +9,11 @@ endif
 INCDIR = psp psp/me psp/openspc++ psp/adhoc danzeff psp/assets psp/core psp/platform psp/ui psp/features/library psp/features/menu
 
 CFLAGS = -O2 -G0 -Wall -pipe \
+	-fno-strict-aliasing \
 	-flto -fsingle-precision-constant \
 	-DFW3X "-DEMUNAME_VERSION=\"$(EMUNAME_VERSION)\""
 LDFLAGS = -fwhole-program
+PSP_LARGE_MEMORY = 1
 
 ifndef ME_ACTIVE
 USE_USER_LIBS = 1
@@ -20,7 +22,7 @@ endif
 BUILD_PRX = 1
 
 CXXFLAGS = $(CFLAGS) -fno-exceptions -fno-rtti
-ASFLAGS = $(CFLAGS) -c
+ASFLAGS = -O2 -G0 -Wall -pipe -DFW3X -c
 
 LIBS = -ljpeg -lpng -lz -lstdc++ \
 	-lpspaudio -lpsppower -lpsputility -lpspwlan -lpspkubridge \

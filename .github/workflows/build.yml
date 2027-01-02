@@ -27,22 +27,20 @@ jobs:
         run: python3 tests/run_host_tests.py
 
   build-psp:
-    name: PSP Build (user & me)
+    name: PSP Build (${{ matrix.variant }})
     runs-on: ubuntu-latest
     container: ghcr.io/pspdev/pspdev:latest
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [user, home, adhoc, me, mehome, mehomeadhoc]
     steps:
       - uses: actions/checkout@v4
 
-      - name: Build user variant
+      - name: Build ${{ matrix.variant }} variant
         run: |
           make -f makefile_multi clean
           rm -f PARAM.SFO EBOOT.PBP
-          make -j$(nproc) user
+          make -j$(nproc) ${{ matrix.variant }}
           test -f EBOOT.PBP
-
-      - name: Build me variant
-        run: |
-          make -f makefile_multi clean
-          rm -f PARAM.SFO EBOOT.PBP
-          make -j$(nproc) me
-          test -f EBOOT.PBP
+          test -f PARAM.SFO
