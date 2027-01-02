@@ -21,3 +21,7 @@ log
 
 # Local ROMs & scraped covers (do not commit copyrighted ROMs)
 roms/
+
+# Python bytecode cache
+__pycache__/
+*.pyc

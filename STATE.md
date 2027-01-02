@@ -50,4 +50,12 @@ Refatoração **`modular-architecture`** (`.specs/features/modular-architecture/
    - **Offset-Per-Tile** (`gfx_psp.cpp`): agrupamento multi-scanline (`Lines` até 8) em `pspDrawBackgroundOffset()` com `subVA`/`drawLines` preservando `psp_vram_wrap_u16` e clipping.
    - **DSP-3 / DSP-4**: deliberadamente adiado para branch/lote próprio (substituiria `dsp1.cpp` + `dsp1emu.c` com `+5.2K/-3.0K` linhas; risco de regressão sem ROMs de teste DSP-1/3/4).
    - Verificação final: `check_arch.py --strict --check-root` `PASS`; `sync_docs.py --check` zero drift; `run_host_tests.py` `4/4` (`76` testes, `0` falhas); clean rebuild Docker `user` (`EBOOT.PBP` `2.894.001` B, `0` erros, `0` `-Wodr`).
-3. Após aprovação visual final do usuário: atualizar `.design/state.json` (`releaseApproved: true`) e `.design/session.json`.
+3. **Lote 3 — melhorias sem necessidade de ROM específica (2027-01-02) concluído e validado localmente (não commitado):**
+   - **Persistência de `os9x_audio_volume` e `os9x_autofire_preset`** + clamping em `psp/platform/psp_settings_io.cpp` (retrocompatível com INIs antigos).
+   - **Label próprio `MENU_ICONS_SOUND_VOLUME` / `MENU_ICONS_SOUND_VOLUME_HELP`** em `psp/psp_msg.h`, `psp/psp_msg.c` (PT-BR/JA/CH) e `psp/features/menu/menu_shell.c:118`.
+   - **Blindagem de encoding Shift-JIS → ASCII `\xNN` puro** em `psp/psp_msg.c` (`9.895` bytes) e `psp/help_data.c` (`2.004` bytes), validado com `decode('ascii')`.
+   - **Fix `getsysparam()`** em `psp/platform/psp_sys.cpp`: decodificação UTF-8 variável (ASCII 1-byte + 2/3/4-byte com bounds checks), evitando perda/corrupção de nicknames.
+   - **Biblioteca `qsort()` + raiz `ef0:/` (PSP Go / Category Lite)** em `psp/features/library/library_state.c`.
+   - **CI GitHub Actions** (`.github/workflows/build.yml`: `check_arch`, `sync_docs`, `run_host_tests`, Docker build `user` & `me`) + `__pycache__/` e `*.pyc` no `.gitignore`.
+   - Verificação final: `check_arch.py --strict --check-root` `PASS`; `sync_docs.py --check` zero drift; `run_host_tests.py` `4/4` (`76` testes, `0` falhas); clean rebuild Docker `user` (`EBOOT.PBP` `2.893.977` B, `0` erros, `0` `-Wodr`).
+4. Após aprovação visual final do usuário: atualizar `.design/state.json` (`releaseApproved: true`) e `.design/session.json`.
