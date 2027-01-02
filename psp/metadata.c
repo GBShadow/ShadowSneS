@@ -272,7 +272,7 @@ static void meta_index_add(MetaDirIndex *idx, const char *name)
 	size_t len;
 	if (!name || !name[0]) return;
 	len = strlen(name);
-	if (len <= 4 || strcasecmp(name + len - 4, ".txt") != 0) return;
+	if (len <= 4 || !eq_ci(name + len - 4, ".txt")) return;
 	if (idx->count >= META_INDEX_MAX || len >= META_NAME_MAX) {
 		idx->overflowed = 1;
 		return;
@@ -320,7 +320,7 @@ static int meta_index_contains(const MetaDirIndex *idx, const char *txt_name)
 	int i;
 	if (idx->overflowed) return 1;
 	for (i = 0; i < idx->count; i++) {
-		if (strcasecmp(idx->names[i], txt_name) == 0) return 1;
+		if (eq_ci(idx->names[i], txt_name)) return 1;
 	}
 	return 0;
 }

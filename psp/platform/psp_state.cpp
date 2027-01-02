@@ -103,7 +103,7 @@ int os9x_load(const char *ext) {
 ////////////////////////////////////////////////////////////////////////////////////////
 int os9x_loadfname(const char *fname) {	
 	FILE *savefile;
-	char *ext;
+	const char *ext;
 	ext=strrchr(fname,'.');
 	if (ext && strlen(ext)==4) {
 		if (!strcasecmp(ext,".srm")) {
