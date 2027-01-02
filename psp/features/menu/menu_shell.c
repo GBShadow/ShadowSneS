@@ -336,7 +336,9 @@ int root_menu(void) {
 				pgScreenFlipV2();
 				//and initiate new screen
 				dst=(u16 *)pgGetVramAddr(0,0);
-				memcpy(dst,src,LINESIZE*272*2);
+				if (dst != src) {
+					memcpy(dst,src,LINESIZE*272*2);
+				}
 				//add the 'X to return' message at bottom
 				sprintf(str_tmp, s9xTYL_msg[MENU_STATUS_GENERIC_MSG1], os9x_btn_negative_str);
 				mh_printCenter(260, str_tmp, INFOBAR_COL);

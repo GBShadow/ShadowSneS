@@ -1123,8 +1123,8 @@ const char *s9xTYL_msg_ml[MSG_TOTAL_LANG][MSG_TOTAL_ENTRIES] = {
 		[LOADSAVE_AUTOSAVETIMER] = "\x8E\xA9\x93\xAE\x95\xDB\x91\xB6\x92\x86...",
 		[LOADSAVE_EXPORTS9XSTATE] = "\xE1\xA2\x8C\xBBShadowSneS\x95\xB6\x8C\x8F",
 		// VIDEO
-		[VIDEO_ENGINE_APPROX] = "Simple mode : accurate software",
-		[VIDEO_ENGINE_ACCUR] = "Simple mode : approx. software",
+		[VIDEO_ENGINE_APPROX] = "Simple mode : approx. software",
+		[VIDEO_ENGINE_ACCUR] = "Simple mode : accurate software",
 		[VIDEO_ENGINE_ACCEL] = "Simple mode : PSP accelerated",
 		[VIDEO_ENGINE_ACCEL_ACCUR] = "Mixed modes : PSP accelerated + accurate software",
 		[VIDEO_ENGINE_ACCEL_APPROX] = "Mixed modes : PSP accelerated + approx. software",

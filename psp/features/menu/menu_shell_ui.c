@@ -302,7 +302,7 @@ void menu_drawFrame(int selected) {
 
 				// Draw help box before focus bar so long values remain completely covered and legible
 				if (menu_xmb_entries[i].help_id) { //help label available
-					msgBoxLinesRawPosLimit(280, 188, 200, 67, s9xTYL_msg[menu_xmb_entries[i].help_id]);
+					msgBoxLinesRawPosLimit(279, 188, 199, 67, s9xTYL_msg[menu_xmb_entries[i].help_id]);
 				}
 				if (menu_xmb_entries[i].menu_func) { //menu func available ?
 					//check func type : submenu or value
@@ -310,13 +310,13 @@ void menu_drawFrame(int selected) {
 					if (str_tmp[0]) {//a value has to be shown
 						int row_end = x + 180 + mh_length(str_tmp) + 6;
 						if (row_end > 475) row_end = 475;
-						pgFillBox(x - 3, 100 + y + 2, row_end, 100 + y + 14, COLOR_PIXEL_ACCENT);
+						pgFillBox(x - 3, 100 + y + 2, row_end, 100 + y + 16, COLOR_PIXEL_ACCENT);
 						mh_print(x, 100 + y + 4, s9xTYL_msg[menu_xmb_entries[i].label_id], COLOR_PIXEL_FOCUS_FG);
 						mh_print(x + 180, 100 + y + 4, str_tmp, COLOR_PIXEL_FOCUS_FG);
 					} else {
 						int row_end = x + mh_length(s9xTYL_msg[menu_xmb_entries[i].label_id]) + 6;
 						if (row_end > 475) row_end = 475;
-						pgFillBox(x - 3, 100 + y + 2, row_end, 100 + y + 14, COLOR_PIXEL_ACCENT);
+						pgFillBox(x - 3, 100 + y + 2, row_end, 100 + y + 16, COLOR_PIXEL_ACCENT);
 						mh_print(x, 100 + y + 4, s9xTYL_msg[menu_xmb_entries[i].label_id], COLOR_PIXEL_FOCUS_FG);
 					}
 				}

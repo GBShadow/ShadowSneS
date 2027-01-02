@@ -72,9 +72,11 @@ void pgFillAllvram(unsigned long color)
 {
 	u32 *vptr0;
 	unsigned long i;
+	u32 px = (u32)(color & 0xFFFFu);
+	px |= (px << 16);
 
 	vptr0 = (u32 *)((u8 *)pg_vramtop + 0x40000000);
-	for (i = 0; i < 2 * FRAMESIZE / 2; i++) {
-		*vptr0++ = color;
+	for (i = 0; i < (2 * FRAMESIZE) / 4; i++) {
+		*vptr0++ = px;
 	}
 }

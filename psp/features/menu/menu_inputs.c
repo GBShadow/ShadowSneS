@@ -129,7 +129,7 @@ int show_inputsmenu(char *mode) {
 		 	old_pad=new_pad;
 		}
 
-		if ((sel>0)&&(new_pad & os9x_btn_positive_code)){
+		if ((sel>1)&&(new_pad & os9x_btn_positive_code)){
 			//if (os9xpsp_inputsmenu[sel].menu_func)
 			//	if ((*os9xpsp_inputsmenu[sel].menu_func)()) {retval=0;break;}
 			char st[64];
@@ -216,7 +216,7 @@ int show_inputsmenu(char *mode) {
     		if (os9xpsp_inputsmenu[sel].value_index>0) os9xpsp_inputsmenu[sel].value_index--;
     		*(os9xpsp_inputsmenu[sel].value_int)=os9xpsp_inputsmenu[sel].values_list[os9xpsp_inputsmenu[sel].value_index];
 
-    		if (sel==0) {
+    		if (sel==1) {
     			if (!os9x_inputs_analog) {
     				rebuild_entries=1;
     				os9x_inputs[PSP_AUP]=os9x_inputs[PSP_ADOWN]=os9x_inputs[PSP_ALEFT]=os9x_inputs[PSP_ARIGHT]=0;
@@ -230,7 +230,7 @@ int show_inputsmenu(char *mode) {
     		if (os9xpsp_inputsmenu[sel].value_index<os9xpsp_inputsmenu[sel].values_list_size-1) os9xpsp_inputsmenu[sel].value_index++;
     		*(os9xpsp_inputsmenu[sel].value_int)=os9xpsp_inputsmenu[sel].values_list[os9xpsp_inputsmenu[sel].value_index];
 
-    		if (sel==0) {
+    		if (sel==1) {
     			if (!os9x_inputs_analog) {
     				rebuild_entries=1;
     				os9x_inputs[PSP_AUP]=os9x_inputs[PSP_ADOWN]=os9x_inputs[PSP_ALEFT]=os9x_inputs[PSP_ARIGHT]=0;

@@ -259,7 +259,7 @@ int mh_length(const char *str)
 
 int mh_trimlength(const char *str)
 {
-	char ch = 0, bef = 0;
+	unsigned char ch = 0, bef = 0;
 	int len = 0;
 	int old_pos = 0, pos = 0;
 
