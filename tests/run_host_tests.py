@@ -21,7 +21,10 @@ SUITES = [
 C_SUITES = [
     {
         "name": "test_core_modules.c",
-        "sources": [ROOT / "psp" / "core" / "crc32.c"],
+        "sources": [
+            ROOT / "psp" / "core" / "crc32.c",
+            ROOT / "psp" / "core" / "input_autofire.c",
+        ],
     },
 ]
 

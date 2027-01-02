@@ -47,13 +47,14 @@ static SSettings Settings;
 static SCPUState CPU;
 static SRegisters Registers;
 static int32 cpu_glob_cycles = -1;
+static bool8 finishedFrame = FALSE;
 
 #define START_PROFILE_FUNC(x) ((void)0)
 #define FINISH_PROFILE_FUNC(x) ((void)0)
-static void S9xMainLoop_SA1_APU() {}
-static void S9xMainLoop_NoSA1_APU() {}
-static void S9xMainLoop_SA1_NoAPU() {}
-static void S9xMainLoop_NoSA1_NoAPU() {}
+static void S9xMainLoop_SA1_APU() { finishedFrame = TRUE; }
+static void S9xMainLoop_NoSA1_APU() { finishedFrame = TRUE; }
+static void S9xMainLoop_SA1_NoAPU() { finishedFrame = TRUE; }
+static void S9xMainLoop_NoSA1_NoAPU() { finishedFrame = TRUE; }
 static void APU_EXECUTE2() {}
 static void S9xPackStatus() {}
 static void S9xSyncSpeed() {}
@@ -450,6 +451,7 @@ namespace spc7110emu_sut {
 static long long g_rom_size = 0;
 static long long memory_cartrom_size() { return g_rom_size; }
 struct SPC7110 {
+    unsigned programmrom_size = 0x100000;
     unsigned datarom_addr(long long addr);
 };
 #include "spc7110emu_sut.inc"
