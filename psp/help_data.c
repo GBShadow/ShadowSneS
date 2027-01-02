@@ -26,38 +26,38 @@ enum {
 	HELP_TOTAL_ENTRIES
 };
 
-static const char *help_data_ml[HELP_LANG_TOTAL][HELP_TOTAL_ENTRIES] = {
+const char *help_data_ml[HELP_LANG_TOTAL][HELP_TOTAL_ENTRIES] = {
 	[HELP_EN] = {
-	//english
-		[HELP_SHOWPASS] = "Show how much call to rendering function was needed to\ncompute the screen. The lowest, the fastest.\nThis is usefull to check the impact of hacks (below)",
-		[HELP_APPLYHACKS] = "Use SNESAdvance speedhacks if available in the database.\nOnly used at rom loading time.",
-		[HELP_IGNORE_FIXCOL] = "Ignore Fixed Colour Changes.\nSuch changes won't trigger the screen update process.\nGFX may be altered (gradient, ...)",
-		[HELP_IGNORE_WINCLIP] = "Ignore Windows clipping Changes.\nSuch changes won't trigger the screen update process.\nGFX may be altered (missing area, ...)",
-		[HELP_IGNORE_ADDSUB] = "Ignore Add/Sub modes Changes.\nSuch changes won't trigger the screen update process.\nGFX may be altered (pixels being opaque instead of transparent, ...)",
-		[HELP_IGNORE_PALWRITE] = "Ignore Palette writes Changes.\nSuch changes won't trigger the screen update process.\nGFX may be altered (wrong colours, ...)",
-		[HELP_OBJ] = "OBJ On/Off.\nUse this to disactivate(Off) SPRITES drawing.",
-		[HELP_BG0] = "BG0 On/Off.\nUse this to disactivate(Off) BACKGROUND 0 drawing.",
-		[HELP_BG1] = "BG1 On/Off.\nUse this to disactivate(Off) BACKGROUND 1 drawing.",
-		[HELP_BG2] = "BG2 On/Off.\nUse this to disactivate(Off) BACKGROUND 2 drawing.",
-		[HELP_BG3] = "BG3 On/Off.\nUse this to disactivate(Off) BACKGROUND 3 drawing.",
-		[HELP_EASY] = "No Transparency.\nUse this to force no transparency rendering.\nGFX may be altered (pixels being opaque instead of transparent, ...)",
-		[HELP_FASTSPRITE] = "Fast sprites.\nUse this to disactivate intra-sprites priorities handling.\nGFX may be altered"
+	//pt-BR (ASCII-safe default)
+		[HELP_SHOWPASS] = "Mostra quantas chamadas de renderizacao foram feitas\npara desenhar a tela. Quanto menor, mais rapido.\nUtil para medir o impacto dos hacks abaixo.",
+		[HELP_APPLYHACKS] = "Usa speedhacks do SNESAdvance se houver no banco.\nAplicado apenas ao carregar a ROM.",
+		[HELP_IGNORE_FIXCOL] = "Ignora mudancas de cor fixa.\nNao dispara atualizacao de tela.\nPode alterar graficos (gradientes, ...).",
+		[HELP_IGNORE_WINCLIP] = "Ignora mudancas de recorte de janelas.\nNao dispara atualizacao de tela.\nPode alterar graficos (areas faltando, ...).",
+		[HELP_IGNORE_ADDSUB] = "Ignora mudancas dos modos Add/Sub.\nNao dispara atualizacao de tela.\nPode alterar transparencia de pixels.",
+		[HELP_IGNORE_PALWRITE] = "Ignora mudancas de escrita na paleta.\nNao dispara atualizacao de tela.\nPode alterar cores.",
+		[HELP_OBJ] = "OBJ Lig./Desl.\nDesativa o desenho dos SPRITES.",
+		[HELP_BG0] = "BG0 Lig./Desl.\nDesativa o desenho do FUNDO 0.",
+		[HELP_BG1] = "BG1 Lig./Desl.\nDesativa o desenho do FUNDO 1.",
+		[HELP_BG2] = "BG2 Lig./Desl.\nDesativa o desenho do FUNDO 2.",
+		[HELP_BG3] = "BG3 Lig./Desl.\nDesativa o desenho do FUNDO 3.",
+		[HELP_EASY] = "Sem transparencia.\nForca renderizacao opaca.\nPode alterar graficos (pixels opacos).",
+		[HELP_FASTSPRITE] = "Sprites rapidos.\nDesativa prioridade entre sprites.\nPode alterar graficos."
 	},
 	[HELP_JA] = {
 	//japanese
-		[HELP_SHOWPASS] = "‚¢‚­‚Â‰æ–Ê‚ğ•`‰æ‚·‚é‚Ì‚É•K—v‚Æ‚³‚ê‚é•`‰æŠÖ”‚ğŒÄ‚Ño‚µ‚Ä‚¢‚é‚©‚ğ•\\¦‚µ‚Ü‚·B\n’á‚¯‚ê‚ÎA‘‚­‚È‚è‚Ü‚·B‚±‚ê‚ÍƒnƒbƒN(Ú×‚ÍˆÈ‰º)‚Ì‰e‹¿‚ğŠm”F‚·‚é‚Ì‚Ég‚¦‚Ü‚·B\n",
-		[HELP_APPLYHACKS] = "ƒf[ƒ^ƒx[ƒX‚É‘¶İ‚·‚éê‡SNESAdvanceƒXƒs[ƒhƒnƒbƒN‚ğg—p‚µ‚Ü‚·B\nROM“Ç‚İ‚İ‚Ì‚İ‚Ég‚í‚ê‚Ü‚·B",
-		[HELP_IGNORE_FIXCOL] = "ŒÅ’è‚µ‚½FÊ•Ï‰»‚ğ–³‹‚µ‚Ü‚·B\n‚»‚Ì‚æ‚¤‚È•ÏX‚Í‰æ–Ê‚Ì•Ï‰»‚ªis‚·‚é‚«‚Á‚©‚¯‚É‚Í‚È‚è‚Ü‚¹‚ñB\nCG‚ª•Ï‰»‚·‚é‰Â”\\«‚ª‚ ‚è‚Ü‚·B(ƒOƒŒƒf[ƒVƒ‡ƒ“‚È‚Ç)",
-		[HELP_IGNORE_WINCLIP] = "‰æ–Ê‚ğØ‚èæ‚é•Ï‰»‚ğ–³‹‚µ‚Ü‚·B\n‚»‚Ì‚æ‚¤‚È•ÏX‚Í‰æ–Ê‚Ì•Ï‰»‚ªis‚·‚é‚«‚Á‚©‚¯‚É‚Í‚È‚è‚Ü‚¹‚ñB\nCG‚ª•Ï‰»‚·‚é‰Â”\\«‚ª‚ ‚è‚Ü‚·B(missing area‚È‚Ç)",
-		[HELP_IGNORE_ADDSUB] = "’Ç‰Á/ƒTƒuƒ‚[ƒh‚Ì•Ï‰»‚ğ–³‹‚µ‚Ü‚·B\n‚»‚Ì‚æ‚¤‚È•ÏX‚Í‰æ–Ê‚Ì•Ï‰»‚ªis‚·‚é‚«‚Á‚©‚¯‚É‚Í‚È‚è‚Ü‚¹‚ñB\nCG‚ª•Ï‰»‚·‚é‰Â”\\«‚ª‚ ‚è‚Ü‚·B(ƒsƒNƒZƒ‹‚ª“§‰ß‚Ì‘ã‚í‚è‚É‚­‚·‚Ş‚È‚Ç)",
-		[HELP_IGNORE_PALWRITE] = "ƒpƒŒƒbƒg‚ª‘‚­•Ï‰»‚ğ–³‹‚µ‚Ü‚·B\n‚»‚Ì‚æ‚¤‚È•ÏX‚Í‰æ–Ê‚Ì•Ï‰»‚ªis‚·‚é‚«‚Á‚©‚¯‚É‚Í‚È‚è‚Ü‚¹‚ñB\nCG‚ª•Ï‰»‚·‚é‰Â”\\«‚ª‚ ‚è‚Ü‚·B(Œë‚Á‚½F‚É‚È‚é‚È‚Ç)",
-		[HELP_OBJ] = "ƒIƒuƒWƒFƒNƒg‚ÌƒIƒ“/ƒIƒt‚Å‚·B\nƒIƒuƒWƒFƒNƒg•`‰æ‚ğ–³Œø‰»(ƒIƒt)‚É‚·‚é‚½‚ß‚Ég‚¢‚Ü‚·B",
-		[HELP_BG0] = "”wŒi0‚ÌƒIƒ“/ƒIƒt‚Å‚·B\n”wŒi0‚Ì•`‰æ‚ğ–³Œø‰»(ƒIƒt)‚É‚·‚é‚½‚ß‚Ég‚¢‚Ü‚·B",
-		[HELP_BG1] = "”wŒi1‚ÌƒIƒ“/ƒIƒt‚Å‚·B\n”wŒi1‚Ì•`‰æ‚ğ–³Œø‰»(ƒIƒt)‚É‚·‚é‚½‚ß‚Ég‚¢‚Ü‚·B",
-		[HELP_BG2] = "”wŒi2‚ÌƒIƒ“/ƒIƒt‚Å‚·B\n”wŒi2‚Ì•`‰æ‚ğ–³Œø‰»(ƒIƒt)‚É‚·‚é‚½‚ß‚Ég‚¢‚Ü‚·B",
-		[HELP_BG3] = "”wŒi3‚ÌƒIƒ“/ƒIƒt‚Å‚·B\n”wŒi3‚Ì•`‰æ‚ğ–³Œø‰»(ƒIƒt)‚É‚·‚é‚½‚ß‚Ég‚¢‚Ü‚·B",
-		[HELP_EASY] = "“§‰ß‚ğ‚³‚¹‚Ü‚¹‚ñB\n“§‰ß•`‰æ‚ğ‹­§“I‚É‚È‚­‚·‚½‚ß‚Ég‚¢‚Ü‚·B\nCG‚ª•Ï‰»‚·‚é‰Â”\\«‚ª‚ ‚è‚Ü‚·B(ƒsƒNƒZƒ‹‚ª“§‰ß‚Ì‘ã‚í‚è‚É‚­‚·‚Ş‚È‚Ç)",
-		[HELP_FASTSPRITE] = "‚‘¬ƒXƒvƒ‰ƒCƒg\n“à‘ŸƒXƒvƒ‰ƒCƒg‚Ì—Dæ‘€ì‚ğ–³Œø‚É‚·‚é‚½‚ß‚Ég‚¢‚Ü‚·B\nCG‚ª•Ï‰»‚·‚é‰Â”\\«‚ª‚ ‚è‚Ü‚·B"
+		[HELP_SHOWPASS] = "ã„ãã¤ç”»é¢ã‚’æç”»ã™ã‚‹ã®ã«å¿…è¦ã¨ã•ã‚Œã‚‹æç”»é–¢æ•°ã‚’å‘¼ã³å‡ºã—ã¦ã„ã‚‹ã‹ã‚’è¡¨\ç¤ºã—ã¾ã™ã€‚\nä½ã‘ã‚Œã°ã€æ—©ããªã‚Šã¾ã™ã€‚ã“ã‚Œã¯ãƒãƒƒã‚¯(è©³ç´°ã¯ä»¥ä¸‹)ã®å½±éŸ¿ã‚’ç¢ºèªã™ã‚‹ã®ã«ä½¿ãˆã¾ã™ã€‚\n",
+		[HELP_APPLYHACKS] = "ãƒ‡ãƒ¼ã‚¿ãƒ™ãƒ¼ã‚¹ã«å­˜åœ¨ã™ã‚‹å ´åˆSNESAdvanceã‚¹ãƒ”ãƒ¼ãƒ‰ãƒãƒƒã‚¯ã‚’ä½¿ç”¨ã—ã¾ã™ã€‚\nROMèª­ã¿è¾¼ã¿æ™‚ã®ã¿ã«ä½¿ã‚ã‚Œã¾ã™ã€‚",
+		[HELP_IGNORE_FIXCOL] = "å›ºå®šã—ãŸè‰²å½©å¤‰åŒ–ã‚’ç„¡è¦–ã—ã¾ã™ã€‚\nãã®ã‚ˆã†ãªå¤‰æ›´ã¯ç”»é¢ã®å¤‰åŒ–ãŒé€²è¡Œã™ã‚‹ãã£ã‹ã‘ã«ã¯ãªã‚Šã¾ã›ã‚“ã€‚\nCGãŒå¤‰åŒ–ã™ã‚‹å¯èƒ½\æ€§ãŒã‚ã‚Šã¾ã™ã€‚(ã‚°ãƒ¬ãƒ‡ãƒ¼ã‚·ãƒ§ãƒ³ãªã©)",
+		[HELP_IGNORE_WINCLIP] = "ç”»é¢ã‚’åˆ‡ã‚Šå–ã‚‹å¤‰åŒ–ã‚’ç„¡è¦–ã—ã¾ã™ã€‚\nãã®ã‚ˆã†ãªå¤‰æ›´ã¯ç”»é¢ã®å¤‰åŒ–ãŒé€²è¡Œã™ã‚‹ãã£ã‹ã‘ã«ã¯ãªã‚Šã¾ã›ã‚“ã€‚\nCGãŒå¤‰åŒ–ã™ã‚‹å¯èƒ½\æ€§ãŒã‚ã‚Šã¾ã™ã€‚(missing areaãªã©)",
+		[HELP_IGNORE_ADDSUB] = "è¿½åŠ /ã‚µãƒ–ãƒ¢ãƒ¼ãƒ‰ã®å¤‰åŒ–ã‚’ç„¡è¦–ã—ã¾ã™ã€‚\nãã®ã‚ˆã†ãªå¤‰æ›´ã¯ç”»é¢ã®å¤‰åŒ–ãŒé€²è¡Œã™ã‚‹ãã£ã‹ã‘ã«ã¯ãªã‚Šã¾ã›ã‚“ã€‚\nCGãŒå¤‰åŒ–ã™ã‚‹å¯èƒ½\æ€§ãŒã‚ã‚Šã¾ã™ã€‚(ãƒ”ã‚¯ã‚»ãƒ«ãŒé€éã®ä»£ã‚ã‚Šã«ãã™ã‚€ãªã©)",
+		[HELP_IGNORE_PALWRITE] = "ãƒ‘ãƒ¬ãƒƒãƒˆãŒæ›¸ãå¤‰åŒ–ã‚’ç„¡è¦–ã—ã¾ã™ã€‚\nãã®ã‚ˆã†ãªå¤‰æ›´ã¯ç”»é¢ã®å¤‰åŒ–ãŒé€²è¡Œã™ã‚‹ãã£ã‹ã‘ã«ã¯ãªã‚Šã¾ã›ã‚“ã€‚\nCGãŒå¤‰åŒ–ã™ã‚‹å¯èƒ½\æ€§ãŒã‚ã‚Šã¾ã™ã€‚(èª¤ã£ãŸè‰²ã«ãªã‚‹ãªã©)",
+		[HELP_OBJ] = "ã‚ªãƒ–ã‚¸ã‚§ã‚¯ãƒˆã®ã‚ªãƒ³/ã‚ªãƒ•ã§ã™ã€‚\nã‚ªãƒ–ã‚¸ã‚§ã‚¯ãƒˆæç”»ã‚’ç„¡åŠ¹åŒ–(ã‚ªãƒ•)ã«ã™ã‚‹ãŸã‚ã«ä½¿ã„ã¾ã™ã€‚",
+		[HELP_BG0] = "èƒŒæ™¯0ã®ã‚ªãƒ³/ã‚ªãƒ•ã§ã™ã€‚\nèƒŒæ™¯0ã®æç”»ã‚’ç„¡åŠ¹åŒ–(ã‚ªãƒ•)ã«ã™ã‚‹ãŸã‚ã«ä½¿ã„ã¾ã™ã€‚",
+		[HELP_BG1] = "èƒŒæ™¯1ã®ã‚ªãƒ³/ã‚ªãƒ•ã§ã™ã€‚\nèƒŒæ™¯1ã®æç”»ã‚’ç„¡åŠ¹åŒ–(ã‚ªãƒ•)ã«ã™ã‚‹ãŸã‚ã«ä½¿ã„ã¾ã™ã€‚",
+		[HELP_BG2] = "èƒŒæ™¯2ã®ã‚ªãƒ³/ã‚ªãƒ•ã§ã™ã€‚\nèƒŒæ™¯2ã®æç”»ã‚’ç„¡åŠ¹åŒ–(ã‚ªãƒ•)ã«ã™ã‚‹ãŸã‚ã«ä½¿ã„ã¾ã™ã€‚",
+		[HELP_BG3] = "èƒŒæ™¯3ã®ã‚ªãƒ³/ã‚ªãƒ•ã§ã™ã€‚\nèƒŒæ™¯3ã®æç”»ã‚’ç„¡åŠ¹åŒ–(ã‚ªãƒ•)ã«ã™ã‚‹ãŸã‚ã«ä½¿ã„ã¾ã™ã€‚",
+		[HELP_EASY] = "é€éã‚’ã•ã›ã¾ã›ã‚“ã€‚\né€éæç”»ã‚’å¼·åˆ¶çš„ã«ãªãã™ãŸã‚ã«ä½¿ã„ã¾ã™ã€‚\nCGãŒå¤‰åŒ–ã™ã‚‹å¯èƒ½\æ€§ãŒã‚ã‚Šã¾ã™ã€‚(ãƒ”ã‚¯ã‚»ãƒ«ãŒé€éã®ä»£ã‚ã‚Šã«ãã™ã‚€ãªã©)",
+		[HELP_FASTSPRITE] = "é«˜é€Ÿã‚¹ãƒ—ãƒ©ã‚¤ãƒˆ\nå†…è‡“ã‚¹ãƒ—ãƒ©ã‚¤ãƒˆã®å„ªå…ˆæ“ä½œã‚’ç„¡åŠ¹ã«ã™ã‚‹ãŸã‚ã«ä½¿ã„ã¾ã™ã€‚\nCGãŒå¤‰åŒ–ã™ã‚‹å¯èƒ½\æ€§ãŒã‚ã‚Šã¾ã™ã€‚"
 	},
 	[HELP_CH] = {
 	//english

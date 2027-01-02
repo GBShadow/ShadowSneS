@@ -1,16 +1,17 @@
 #include "psp.h"
+#include "theme.h"
 
 #include <pspaudio.h>
 
-#define BOX_COLOR (18<<10)|(4<<5)|4
-#define FRAME_COLOR (12<<10)|(2<<5)|2
+#define BOX_COLOR       COLOR_PIXEL_GROUND2
+#define FRAME_COLOR     COLOR_PIXEL_ACCENT
 
-#define ZIPBOX_COLOR (26<<0)|(23<<5)|(31<<10)
-#define ZIPFRAME_COLOR (16<<0)|(13<<5)|(23<<10)
+#define ZIPBOX_COLOR    COLOR_PIXEL_ACCENT
+#define ZIPFRAME_COLOR  COLOR_PIXEL_BORDER
 
-#define TEXT_COLOR  (12<<10)|(31<<5)|31
-#define TEXT_COLOR_OK  (4<<10)|(29<<5)|4
-#define TEXT_COLOR_CANCEL  (10<<10)|(6<<5)|29
+#define TEXT_COLOR        COLOR_PIXEL_INK
+#define TEXT_COLOR_OK     COLOR_PIXEL_OK
+#define TEXT_COLOR_CANCEL COLOR_PIXEL_DANGER
 
 extern int os9x_btn_positive_code;
 extern int os9x_btn_negative_code;
@@ -163,9 +164,9 @@ static int msgBoxLinesRaw(const char *msg,int rev_line) {
 		if (i==rev_line) {
 			width=mh_length(str);
 			x=(480-width)>>1;
-			pgFillBox(x-1,y-1,x+width+1,y+12-1,0);
-			pgDrawFrame(x-1,y-1,x+width+1,y+12-1,7<<10);
-			mh_printCenter(y,str,28<<5);
+			pgFillBox(x-1,y-1,x+width+1,y+12-1,COLOR_PIXEL_ACCENT);
+			pgDrawFrame(x-1,y-1,x+width+1,y+12-1,COLOR_PIXEL_ACCENT_2);
+			mh_printCenter(y,str,COLOR_PIXEL_FOCUS_FG);
 		}
 		else mh_printCenter(y,str,TEXT_COLOR);
 		ret=y;
@@ -204,12 +205,9 @@ void msgBoxLinesRawPosLimit(int x,int y,int w,int h,const char *msg) {
 	if (width<(len-j)) width=len-j;
 	if (!width) width=strlen(msg);
 
-	pgFillBoxHalfer(x,y,x+w,y+h);
-	//now draw frame
-	//...
-	pgDrawFrame(x-1,y-1,x+w,y+h+1,12|(12<<5)|(12<<10));
-	pgDrawFrame(x-2,y-2,x+w,y+h+2,24|(24<<5)|(24<<10));
-	pgDrawFrame(x-3,y-3,x+w,y+h+3,31|(31<<5)|(31<<10));
+	pgFillBox(x,y,x+w,y+h,COLOR_PIXEL_GROUND2);
+	pgDrawFrame(x-1,y-1,x+w,y+h+1,COLOR_PIXEL_BORDER);
+	pgDrawFrame(x-2,y-2,x+w,y+h+2,COLOR_PIXEL_ACCENT_2);
 
 	len=0;
 	for (i=0;i<lines;i++){
@@ -478,7 +476,7 @@ void psp_showProgressBar(int pos,int len) {
 	if (i>240+100) i=240+100;
 	//pgCopyScreen();
 	pgFillBox(240-100,186-7,i,186+7,ZIPBOX_COLOR);
-	if (i<240+100) pgFillBox(i+1,186-7,240+100,186+7,0);
+	if (i<240+100) pgFillBox(i+1,186-7,240+100,186+7,COLOR_PIXEL_GROUND2);
 	pgDrawFrame(240-100-1,186-7-1,240+100+1,186+7+1,ZIPFRAME_COLOR);
 	pgScreenFlip();
 }
