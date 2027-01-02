@@ -92,8 +92,8 @@ void SPC7110::reset() {
 
 unsigned SPC7110::datarom_addr(long long addr) {
   long long rom_size = (long long)memory_cartrom_size();
-  if(rom_size <= 0x100000) return 0;
-  long long size = rom_size - 0x100000;
+  if(rom_size <= (long long)programmrom_size) return 0;
+  long long size = rom_size - (long long)programmrom_size;
   long long off = addr % size;
   if(off < 0) off += size;
   return (unsigned)(off + 0x100000);
@@ -647,6 +647,7 @@ void SPC7110::mmio_write(unsigned addr, uint8 data) {
 }
 
 SPC7110::SPC7110() {
+  programmrom_size = (memory_cartrom_size() > 0x500000) ? 0x200000 : 0x100000;
   r4814_latch = false;
   r4815_latch = false;
   dx_offset = 0;

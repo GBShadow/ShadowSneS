@@ -225,7 +225,6 @@ static inline void fx_restoreCache()
 
 void fx_flushCache()
 {
-    fx_restoreCache();
     GSU.vCacheFlags = 0;
     GSU.bCacheActive = FALSE;
 }
@@ -239,7 +238,16 @@ void fx_updateRamBank(uint8 Byte)
 }
 
 
-static inline void fx_readRegisterSpace()
+static void fx_readRegisterSpaceForCheck()
+{
+    R15 = GSU.pvRegisters[30];
+    R15 |= ((uint32)GSU.pvRegisters[31]) << 8;
+    GSU.vStatusReg = (uint32)GSU.pvRegisters[GSU_SFR];
+    GSU.vStatusReg |= ((uint32)GSU.pvRegisters[GSU_SFR + 1]) << 8;
+    GSU.vPrgBankReg = (uint32)GSU.pvRegisters[GSU_PBR];
+}
+
+static inline void fx_readRegisterSpaceForUse()
 {
     int i;
     uint8 *p;
@@ -248,9 +256,9 @@ static inline void fx_readRegisterSpace()
 
     GSU.vErrorCode = 0;
 
-    /* Update R0-R15 */
+    /* Update R0-R14 (R15 read in fx_readRegisterSpaceForCheck) */
     p = GSU.pvRegisters;
-    for(i=0; i<16; i++)
+    for(i=0; i<15; i++)
     {
 	GSU.avReg[i] = *p++;
 	GSU.avReg[i] += ((uint32)(*p++)) << 8;
@@ -258,9 +266,6 @@ static inline void fx_readRegisterSpace()
 
     /* Update other registers */
     p = GSU.pvRegisters;
-    GSU.vStatusReg = (uint32)p[GSU_SFR];
-    GSU.vStatusReg |= ((uint32)p[GSU_SFR+1]) << 8;
-    GSU.vPrgBankReg = (uint32)p[GSU_PBR];
     GSU.vRomBankReg = (uint32)p[GSU_ROMBR];
     GSU.vRamBankReg = ((uint32)p[GSU_RAMBR]) & (FX_RAM_BANKS-1);
     GSU.vCacheBaseReg = (uint32)p[GSU_CBR];
@@ -312,8 +317,6 @@ static inline void fx_readRegisterSpace()
     fx_ppfOpcodeTable[0x34c] = GSU.pfRpix;
 
     fx_computeScreenPointers ();
-
-    fx_backupCache();
 }
 
 void fx_dirtySCBR()
@@ -451,13 +454,22 @@ void fx_computeScreenPointers ()
     }
 }
 
-static inline void fx_writeRegisterSpace()
+static void fx_writeRegisterSpaceAfterCheck()
+{
+    GSU.pvRegisters[30] = (uint8)R15;
+    GSU.pvRegisters[31] = (uint8)(R15 >> 8);
+    GSU.pvRegisters[GSU_SFR] = (uint8)GSU.vStatusReg;
+    GSU.pvRegisters[GSU_SFR + 1] = (uint8)(GSU.vStatusReg >> 8);
+    GSU.pvRegisters[GSU_PBR] = (uint8)GSU.vPrgBankReg;
+}
+
+static inline void fx_writeRegisterSpaceAfterUse()
 {
     int i;
     uint8 *p;
     
     p = GSU.pvRegisters;
-    for(i=0; i<16; i++)
+    for(i=0; i<15; i++)
     {
 	*p++ = (uint8)GSU.avReg[i];
 	*p++ = (uint8)(GSU.avReg[i] >> 8);
@@ -474,15 +486,10 @@ static inline void fx_writeRegisterSpace()
     else CF(CY);
     
     p = GSU.pvRegisters;
-    p[GSU_SFR] = (uint8)GSU.vStatusReg;
-    p[GSU_SFR+1] = (uint8)(GSU.vStatusReg>>8);
-    p[GSU_PBR] = (uint8)GSU.vPrgBankReg;
     p[GSU_ROMBR] = (uint8)GSU.vRomBankReg;
     p[GSU_RAMBR] = (uint8)GSU.vRamBankReg;
     p[GSU_CBR] = (uint8)GSU.vCacheBaseReg;
     p[GSU_CBR+1] = (uint8)(GSU.vCacheBaseReg>>8);
-    
-    fx_restoreCache();
 }
 
 /* Reset the FxChip */
@@ -577,7 +584,8 @@ void FxReset(struct FxInit_s *psFxInfo)
     /* Set pointer to GSU cache */
     GSU.pvCache = &GSU.pvRegisters[0x100];
 
-    fx_readRegisterSpace();
+    fx_readRegisterSpaceForCheck();
+    fx_readRegisterSpaceForUse();
 }
 
 static uint8 fx_checkStartAddress()
@@ -611,13 +619,13 @@ int FxEmulate(uint32 nInstructions)
     uint32 vCount;
 
     /* Read registers and initialize GSU session */
-    fx_readRegisterSpace();
+    fx_readRegisterSpaceForCheck();
 
     /* Check if the start address is valid */
     if(!fx_checkStartAddress())
     {
 	CF(G);
-	fx_writeRegisterSpace();
+	fx_writeRegisterSpaceAfterCheck();
 #if 0
 	GSU.vIllegalAddress = (GSU.vPrgBankReg << 24) | R15;
 	return FX_ERROR_ILLEGAL_ADDRESS;
@@ -626,16 +634,16 @@ int FxEmulate(uint32 nInstructions)
 #endif
     }
 
+    fx_readRegisterSpaceForUse();
+
     /* Execute GSU session */
     CF(IRQ);
 
-    if(GSU.bBreakPoint)
-	vCount = fx_ppfFunctionTable[FX_FUNCTION_RUN_TO_BREAKPOINT](nInstructions);
-    else
-	vCount = fx_ppfFunctionTable[FX_FUNCTION_RUN](nInstructions);
+    vCount = fx_ppfFunctionTable[FX_FUNCTION_RUN](nInstructions);
 
     /* Store GSU registers */
-    fx_writeRegisterSpace();
+    fx_writeRegisterSpaceAfterCheck();
+    fx_writeRegisterSpaceAfterUse();
 
     /* Check for error code */
     if(GSU.vErrorCode)
@@ -659,7 +667,8 @@ void FxBreakPointClear()
 int FxStepOver(uint32 nInstructions)
 {
     uint32 vCount;
-    fx_readRegisterSpace();
+    fx_readRegisterSpaceForCheck();
+    fx_readRegisterSpaceForUse();
 
     /* Check if the start address is valid */
     if(!fx_checkStartAddress())
@@ -680,7 +689,8 @@ int FxStepOver(uint32 nInstructions)
     else
 	GSU.vStepPoint = USEX16(R15+1);
     vCount = fx_ppfFunctionTable[FX_FUNCTION_STEP_OVER](nInstructions);
-    fx_writeRegisterSpace();
+    fx_writeRegisterSpaceAfterCheck();
+    fx_writeRegisterSpaceAfterUse();
     if(GSU.vErrorCode)
 	return GSU.vErrorCode;
     else

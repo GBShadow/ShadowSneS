@@ -1569,6 +1569,8 @@ void CMemory::InitROM (bool8 Interleaved)
 #else
 				BSHiROMMap () ;//remove azz 080517;
 #endif
+			else if ((ROMSpeed & ~0x10) == 0x25 && CalculatedSize > 0x600000)
+				ExtendedHiROMMap ();
 			else if ((ROMSpeed & ~0x10) == 0x25)
 				TalesROMMap (Interleaved);
 			else if ((ROMSpeed & ~0x10) == 0x22 &&
@@ -2888,6 +2890,24 @@ void CMemory::BSHiROMMap ()
     WriteProtectROM ();
 }
 
+static uint32 map_mirror (uint32 size, uint32 pos)
+{
+	// from bsnes
+	if (size == 0)
+		return 0;
+	if (pos < size)
+		return pos;
+
+	uint32 mask = 1u << 31;
+	while (!(pos & mask))
+		mask >>= 1;
+
+	if (size <= (pos & mask))
+		return map_mirror(size, pos - mask);
+	else
+		return mask + map_mirror(size - mask, pos - mask);
+}
+
 void CMemory::SPC7110HiROMMap ()
 {
 	int c;
@@ -2945,6 +2965,19 @@ void CMemory::SPC7110HiROMMap ()
 			Map [i + 0x400] = Map [i + 0xc00] = &ROM [(c << 12) % CalculatedSize];
 			MemorySpeed [i + 0x400] = MemorySpeed [i + 0xc00] = SLOW_ONE_CYCLE;
 			BlockIsROM [i + 0x400] = BlockIsROM [i + 0xc00] = TRUE;
+		}
+	}
+
+	// Banks 40->4f (extended ROM mirroring for Tengai Makyou Zero translation)
+	for (c = 0x40; c <= 0x4f; c++)
+	{
+		for (i = 0x0000; i <= 0xffff; i += 0x1000)
+		{
+			uint32 p = (c << 4) | (i >> 12);
+			uint32 addr = (uint32)(c - 0x40) << 16;
+			Map[p] = ROM + 0x600000 + map_mirror(CalculatedSize, addr);
+			BlockIsROM[p] = TRUE;
+			BlockIsRAM[p] = FALSE;
 		}
 	}
 

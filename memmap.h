@@ -113,6 +113,7 @@ public:
 	void HiROMMap ();
 	void SuperFXROMMap ();
 	void TalesROMMap (bool8);
+	void ExtendedHiROMMap ();
 	void AlphaROMMap ();
 	void SA1ROMMap ();
 	void BSHiROMMap ();

@@ -2039,8 +2039,18 @@ void pspDrawBackgroundOffset (uint32 BGMode, uint32 bg, uint8 Z1, uint8 Z2)
     for (uint32 Y = GPUPack.GFX.StartY; Y <= GPUPack.GFX.EndY; Y += Lines)
     {
 		uint32 VOff = LineData [Y].BG[2].VOffset - 1;
-//		uint32 VOff = LineData [Y].BG[2].VOffset;
-	uint32 HOff = LineData [Y].BG[2].HOffset;
+		uint32 HOff = LineData [Y].BG[2].HOffset;
+		/* Group consecutive scanlines with identical BG/offset-table state (snes9x_3ds/esmjanus). */
+		Lines = 1;
+		while (Lines < 8 && (Y + Lines) <= GPUPack.GFX.EndY &&
+			LineData [Y + Lines].BG[bg].VOffset == LineData [Y].BG[bg].VOffset &&
+			LineData [Y + Lines].BG[bg].HOffset == LineData [Y].BG[bg].HOffset &&
+			LineData [Y + Lines].BG[2].VOffset == LineData [Y].BG[2].VOffset &&
+			LineData [Y + Lines].BG[2].HOffset == LineData [Y].BG[2].HOffset &&
+			(((LineData [Y + Lines].BG[2].VOffset - 1) >> 3) == (VOff >> 3)))
+		{
+			Lines++;
+		}
 
 	int VirtAlign;
 	int ScreenLine = VOff >> 3;
@@ -2252,38 +2262,46 @@ void pspDrawBackgroundOffset (uint32 BGMode, uint32 bg, uint8 Z1, uint8 Z2)
 		    Count = MaxCount;
 
 		Xt -= Offset;
-		Tile = READ_2BYTES(t);
-		GPUPack.GFX.Z1 = GPUPack.GFX.Z2 = depths [(Tile & 0x2000) >> 13];
-		short realZ2=(short)GPUPack.GFX.Z2;
-		if (GPUPack.BG.TileSize == 8)
-			pspDrawClippedTile16_order (Tile, Xt,Yt, Offset, Count, VirtAlign, Lines,realZ2);
-		    //(*DrawClippedTilePtr)    (Tile,     s, Offset, Count, VirtAlign, Lines);
-		else
+		for (int sub = 0; sub < Lines; )
 		{
-			if (!(Tile & (V_FLIP | H_FLIP)))
+			uint32 subY = Y + sub;
+			int subVA = (int)((subY + VOffset) & 7);
+			int drawLines = 8 - subVA;
+			if (drawLines > Lines - sub) drawLines = Lines - sub;
+			int subSL = (int)((VOffset + subY) >> OffsetShift);
+			int subT1 = (((VOffset + subY) & 15) > 7) ? 16 : 0;
+			int subT2 = (subT1 == 16) ? 0 : 16;
+			uint16 *sb1 = (subSL & 0x20) ? SC2 : SC0;
+			uint16 *sb2 = (subSL & 0x20) ? SC3 : SC1;
+			sb1 += (subSL & 0x1f) << 5;
+			sb2 += (subSL & 0x1f) << 5;
+			uint16 *st;
+			if (GPUPack.BG.TileSize == 8)
+				st = (Quot > 31) ? (sb2 + (Quot & 0x1f)) : (sb1 + Quot);
+			else
+				st = (Quot > 63) ? (sb2 + ((Quot >> 1) & 0x1f)) : (sb1 + (Quot >> 1));
+			Tile = READ_2BYTES(st);
+			GPUPack.GFX.Z1 = GPUPack.GFX.Z2 = depths [(Tile & 0x2000) >> 13];
+			short realZ2 = (short)GPUPack.GFX.Z2;
+			if (GPUPack.BG.TileSize == 8)
+				pspDrawClippedTile16_order (Tile, Xt, (s32)subY, Offset, Count, subVA, drawLines, realZ2);
+			else
 			{
-					// Normal, unflipped
-					pspDrawClippedTile16_order(Tile + t1 + (Quot & 1),Xt,Yt, Offset, Count, VirtAlign, Lines,realZ2);
-					//(*DrawClippedTilePtr)   (Tile + t1 + (Quot & 1), s,    Offset, Count, VirtAlign, Lines);
-		    } else if (Tile & H_FLIP) 
-			{
-				if (Tile & V_FLIP) 
+				if (!(Tile & (V_FLIP | H_FLIP)))
+					pspDrawClippedTile16_order (Tile + subT1 + (Quot & 1), Xt, (s32)subY, Offset, Count, subVA, drawLines, realZ2);
+				else if (Tile & H_FLIP)
 				{
-			    	// H & V flip
-			    	pspDrawClippedTile16_order (Tile + t2 + 1 - (Quot & 1),Xt,Yt, Offset, Count, VirtAlign, Lines,realZ2);
-					//(*DrawClippedTilePtr)    (Tile + t2 + 1 - (Quot & 1),    s, Offset, Count, VirtAlign, Lines);
-				} else
-				{
-			    	// H flip only
-			    	pspDrawClippedTile16_order (Tile + t1 + 1 - (Quot & 1),Xt,Yt, Offset, Count, VirtAlign, Lines,realZ2);
-					//(*DrawClippedTilePtr)    (Tile + t1 + 1 - (Quot & 1),	   s, Offset, Count, VirtAlign, Lines);
+					if (Tile & V_FLIP)
+						pspDrawClippedTile16_order (Tile + subT2 + 1 - (Quot & 1), Xt, (s32)subY, Offset, Count, subVA, drawLines, realZ2);
+					else
+						pspDrawClippedTile16_order (Tile + subT1 + 1 - (Quot & 1), Xt, (s32)subY, Offset, Count, subVA, drawLines, realZ2);
 				}
-		    } else 
-			{
-				// V flip only
-				pspDrawClippedTile16_order (Tile + t2 + (Quot & 1), Xt,Yt,Offset, Count, VirtAlign, Lines,realZ2);
+				else
+					pspDrawClippedTile16_order (Tile + subT2 + (Quot & 1), Xt, (s32)subY, Offset, Count, subVA, drawLines, realZ2);
 			}
+			sub += drawLines;
 		}
+		(void)Yt;
 
 		Left += Count;
 		TotalCount += Count;

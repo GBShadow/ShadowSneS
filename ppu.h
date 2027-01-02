@@ -128,6 +128,7 @@ struct InternalPPU {
 	//int    PaletteLineCount;
 	//uint8  PaletteLines[256];
 	//uint16 ScreenColorsLog[256][256];
+	int    DeferredRegisterWrite[0x100];
 };
 
 struct SOBJ

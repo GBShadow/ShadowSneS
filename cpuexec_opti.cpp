@@ -55,6 +55,7 @@
 #include "sa1.h"
 
 extern char str_tmp[256];
+bool8 finishedFrame = FALSE;
 
 #define FLAGS_NMI() \
 				if (--CPU.NMICycleCount == 0) {\
@@ -129,6 +130,7 @@ void S9xMainLoop_SA1_APU (void) {
     if (SA1.Executing) S9xSA1MainLoop ();
       
     DO_HBLANK_CHECK ();
+    if (finishedFrame) return;
   }
 }
 
@@ -171,6 +173,7 @@ void S9xMainLoop_NoSA1_APU (void) {
 	(*ICPU.S9xOpcodes[*CPU.PC++].S9xOpcode) ();
 
     DO_HBLANK_CHECK ();
+    if (finishedFrame) return;
   } 
   
 }
@@ -214,6 +217,7 @@ void S9xMainLoop_SA1_NoAPU (void) {
     if (SA1.Executing) S9xSA1MainLoop ();
       
     DO_HBLANK_CHECK ();
+    if (finishedFrame) return;
   }
 }
 
@@ -253,6 +257,7 @@ void S9xMainLoop_NoSA1_NoAPU (void) {
     (*ICPU.S9xOpcodes[*CPU.PC++].S9xOpcode) ();
       
     DO_HBLANK_CHECK ();
+    if (finishedFrame) return;
   }
   return;
   
@@ -262,37 +267,44 @@ void S9xMainLoop (void)
 {
 	START_PROFILE_FUNC (S9xMainLoop);
 	//Setting_SA1=Settings.SA1;
-	if (Settings.APUEnabled) {
-		if (Settings.SA1) S9xMainLoop_SA1_APU();
-		else {
-			S9xMainLoop_NoSA1_APU();
-		}				
-	} else {
-		if (Settings.SA1) S9xMainLoop_SA1_NoAPU();
-		else S9xMainLoop_NoSA1_NoAPU();
-	}
-	
+	do {
+		if (Settings.APUEnabled) {
+			if (Settings.SA1) S9xMainLoop_SA1_APU();
+			else {
+				S9xMainLoop_NoSA1_APU();
+			}				
+		} else {
+			if (Settings.SA1) S9xMainLoop_SA1_NoAPU();
+			else S9xMainLoop_NoSA1_NoAPU();
+		}
+		
 #ifndef ME_SOUND	
-	if (cpu_glob_cycles>=0x00000000) {		
-			APU_EXECUTE2 ();
-	}		
+		if (cpu_glob_cycles>=0x00000000) {		
+				APU_EXECUTE2 ();
+		}		
 #endif	
-	
-  if (CPU.PCBase)
-    Registers.PCw = (uint16)(CPU.PC - CPU.PCBase);
-    
-  S9xPackStatus ();
-      
-  if (CPU.Flags & SCAN_KEYS_FLAG) {
-    FINISH_PROFILE_FUNC (S9xMainLoop);
-    S9xSyncSpeed ();
-    CPU.Flags &= ~SCAN_KEYS_FLAG;
-  }
-  if (CPU.BRKTriggered && Settings.SuperFX && !CPU.TriedInterleavedMode2) {
-    CPU.TriedInterleavedMode2 = TRUE;
-    CPU.BRKTriggered = FALSE;
-    S9xDeinterleaveMode2 ();
-  }
+		
+		if (CPU.PCBase)
+			Registers.PCw = (uint16)(CPU.PC - CPU.PCBase);
+			
+		if (!finishedFrame) {
+			S9xPackStatus ();
+				
+			if (CPU.Flags & SCAN_KEYS_FLAG) {
+				FINISH_PROFILE_FUNC (S9xMainLoop);
+				S9xSyncSpeed ();
+				CPU.Flags &= ~SCAN_KEYS_FLAG;
+			}
+			if (CPU.BRKTriggered && Settings.SuperFX && !CPU.TriedInterleavedMode2) {
+				CPU.TriedInterleavedMode2 = TRUE;
+				CPU.BRKTriggered = FALSE;
+				S9xDeinterleaveMode2 ();
+			}
+		} else {
+			finishedFrame = FALSE;
+			break;
+		}
+	} while (!finishedFrame);
 
   /*(APURegistersUncached.PC) = (IAPUuncached.PC) - (IAPUuncached.RAM);
   S9xAPUPackStatusUncached ();*/
@@ -340,6 +352,23 @@ S9xDoHBlankProcessing_HBLANK_END_EVENT () {
   CPU.WaitCounter++;
 #endif
   if (Settings.SuperFX) S9xSuperFXExec ();
+
+	/* Deferred PPU register flushes ($212C-$2131) - snes9x 3DS optimization */
+	{
+		static const int addr[] = { 0x2c, 0x2d, 0x2e, 0x2f, 0x30, 0x31 };
+		for (unsigned int i = 0; i < sizeof(addr) / sizeof(addr[0]); i++) {
+			int a = addr[i];
+			if (IPPU.DeferredRegisterWrite[a] != 0xff00 &&
+				IPPU.DeferredRegisterWrite[a] != ROM_GLOBAL[a + 0x2100]) {
+				FLUSH_REDRAW();
+				ROM_GLOBAL[a + 0x2100] = (uint8)IPPU.DeferredRegisterWrite[a];
+				if (a <= 0x30) {
+					PPUPack.PPU.RecomputeClipWindows = TRUE;
+				}
+			}
+			IPPU.DeferredRegisterWrite[a] = 0xff00;
+		}
+	}
   	  
 
 	cpu_glob_cycles += CPU.Cycles-old_cpu_cycles;		

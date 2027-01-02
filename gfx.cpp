@@ -726,6 +726,7 @@ void S9xEndScreenRefresh ()
 		}
         GPUPack.GFX.Pitch = GPUPack.GFX.Pitch2 = GPUPack.GFX.RealPitch;
         GPUPack.GFX.PPL = GPUPack.GFX.PPLx2 >> 1;
+        finishedFrame = TRUE;
         
 
 /*	if (Settings.DisplayFrameRate)

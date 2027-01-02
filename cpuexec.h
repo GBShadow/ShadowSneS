@@ -46,6 +46,7 @@
 
 //extern int cpu_glob_cycles;
 
+extern bool8 finishedFrame;
 extern void (*S9x_Current_HBlank_Event)();
 #define  S9xDoHBlankProcessing() (*S9x_Current_HBlank_Event)();
 			
