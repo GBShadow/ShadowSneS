@@ -86,15 +86,15 @@ void library_ui_getDir(const char *path)
     while (nfiles < MAX_ENTRY) {
         if (sceIoDread(fd, &files[nfiles]) <= 0) break;
         if (files[nfiles].d_name[0] == '.') continue;
-        if (files[nfiles].d_stat.st_attr == TYPE_DIR) {
+        if (files[nfiles].d_stat.st_attr == TYPE_DIR ||
+            (files[nfiles].d_stat.st_attr & FIO_SO_IFDIR)) {
+            size_t len;
             if (!strcasecmp(files[nfiles].d_name, "covers")) continue;
-            strcat(files[nfiles].d_name, "/");
-            nfiles++;
-            continue;
-        }
-        if (files[nfiles].d_stat.st_attr & FIO_SO_IFDIR) {
-            if (!strcasecmp(files[nfiles].d_name, "covers")) continue;
-            strcat(files[nfiles].d_name, "/");
+            len = strlen(files[nfiles].d_name);
+            if (len < sizeof(files[nfiles].d_name) - 1) {
+                files[nfiles].d_name[len] = '/';
+                files[nfiles].d_name[len + 1] = '\0';
+            }
             nfiles++;
             continue;
         }
@@ -125,7 +125,11 @@ void library_ui_getDirNoExt(const char *path)
         if (files[nfiles].d_name[0] == '.') continue;
         if (files[nfiles].d_stat.st_attr == TYPE_DIR ||
             (files[nfiles].d_stat.st_attr & FIO_SO_IFDIR)) {
-            strcat(files[nfiles].d_name, "/");
+            size_t len = strlen(files[nfiles].d_name);
+            if (len < sizeof(files[nfiles].d_name) - 1) {
+                files[nfiles].d_name[len] = '/';
+                files[nfiles].d_name[len + 1] = '\0';
+            }
             nfiles++;
         }
     }

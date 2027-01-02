@@ -11,7 +11,7 @@ static void getDirNoExt(const char *path)
     int b = 0;
 
     nfiles = 0;
-    if (strcmp(path, "ms0:/")) {
+    if (strcmp(path, "ms0:/") != 0 && strcmp(path, "ef0:/") != 0) {
         strcpy(files[nfiles].d_name, "..");
         files[nfiles].d_stat.st_attr = TYPE_DIR;
         nfiles++;
@@ -25,7 +25,11 @@ static void getDirNoExt(const char *path)
         if (files[nfiles].d_name[0] == '.') continue;
         if (files[nfiles].d_stat.st_attr == TYPE_DIR ||
             (files[nfiles].d_stat.st_attr & FIO_SO_IFDIR)) {
-            strcat(files[nfiles].d_name, "/");
+            size_t len = strlen(files[nfiles].d_name);
+            if (len < sizeof(files[nfiles].d_name) - 1) {
+                files[nfiles].d_name[len] = '/';
+                files[nfiles].d_name[len + 1] = '\0';
+            }
             nfiles++;
         }
     }
@@ -100,7 +104,7 @@ int getNoExtFilePath(char *out, int can_exit)
         if (new_pad & os9x_btn_positive_code) {
             if (nfiles > 0 && sel >= 0 && sel < nfiles) {
                 if (files[sel].d_stat.st_attr & FIO_SO_IFDIR) {
-                    if (!strcmp(files[sel].d_name, "..") || files[sel].d_name[3] == ':') {
+                    if (!strcmp(files[sel].d_name, "..") || (strlen(files[sel].d_name) >= 4 && files[sel].d_name[3] == ':')) {
                         up = 1;
                     } else {
                         size_t plen = strlen(path);
@@ -135,7 +139,7 @@ int getNoExtFilePath(char *out, int can_exit)
         }
 
         if (up) {
-            if (path[5]) {
+            if (strlen(path) > 5) {
                 p = strrchr(path, '/');
                 if (p) {
                     *p = 0;

@@ -40,14 +40,19 @@ static void trim_line(char *s)
 
 static void build_file_path(char *out, size_t out_size, const char *filename)
 {
-	size_t len = strlen(g_base_path);
-	if (len > 0 && (g_base_path[len - 1] == '/' || g_base_path[len - 1] == '\\')) {
-		snprintf(out, out_size, "%s%s", g_base_path, filename);
-	} else if (len > 0) {
-		snprintf(out, out_size, "%s/%s", g_base_path, filename);
-	} else {
-		snprintf(out, out_size, "%s", filename);
+	size_t blen = strlen(g_base_path);
+	size_t flen = strlen(filename);
+	size_t need_slash = (blen > 0 && g_base_path[blen - 1] != '/' && g_base_path[blen - 1] != '\\') ? 1u : 0u;
+	if (out_size == 0) return;
+	if (blen + need_slash + flen >= out_size) {
+		if (blen >= out_size) blen = out_size - 1;
+		memcpy(out, g_base_path, blen);
+		out[blen] = '\0';
+		return;
 	}
+	memcpy(out, g_base_path, blen);
+	if (need_slash) out[blen++] = '/';
+	memcpy(out + blen, filename, flen + 1);
 }
 
 void library_meta_reset_state(void)
@@ -232,8 +237,10 @@ static int load_list_file(const char *name, char list[][LIB_META_NAME_MAX], int 
 	while (count < max_count && fgets(line, (int)sizeof(line), fp)) {
 		trim_line(line);
 		if (line[0] == '\0') continue;
-		strncpy(list[count], line, LIB_META_NAME_MAX - 1);
-		list[count][LIB_META_NAME_MAX - 1] = '\0';
+		size_t nlen = strlen(line);
+		if (nlen >= LIB_META_NAME_MAX) nlen = LIB_META_NAME_MAX - 1;
+		memcpy(list[count], line, nlen);
+		list[count][nlen] = '\0';
 		count++;
 	}
 	fclose(fp);
@@ -289,8 +296,10 @@ int library_meta_load_playtime(void)
 		if (!tab) continue;
 		*tab = '\0';
 		if (line[0] == '\0') continue;
-		strncpy(g_playtime[g_playtime_count].name, line, LIB_META_NAME_MAX - 1);
-		g_playtime[g_playtime_count].name[LIB_META_NAME_MAX - 1] = '\0';
+		size_t nlen = strlen(line);
+		if (nlen >= LIB_META_NAME_MAX) nlen = LIB_META_NAME_MAX - 1;
+		memcpy(g_playtime[g_playtime_count].name, line, nlen);
+		g_playtime[g_playtime_count].name[nlen] = '\0';
 		g_playtime[g_playtime_count].seconds = (unsigned int)strtoul(tab + 1, NULL, 10);
 		g_playtime_count++;
 	}

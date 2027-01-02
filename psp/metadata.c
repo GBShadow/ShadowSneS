@@ -4,10 +4,19 @@
 #include <string.h>
 #include <ctype.h>
 
+#ifdef __psp__
+#include <pspkernel.h>
+#include <pspiofilemgr.h>
+#else
+#include <dirent.h>
+#endif
+
 #include "metadata.h"
 
-#define META_CACHE_SLOTS (8)
-#define META_PATH_MAX    (512)
+#define META_CACHE_SLOTS  (32)
+#define META_PATH_MAX     (512)
+#define META_INDEX_MAX    (256)
+#define META_NAME_MAX     (96)
 
 typedef struct
 {
@@ -17,9 +26,20 @@ typedef struct
 	RomMetadata data;
 } MetaCacheEntry;
 
+typedef struct
+{
+	char dir[META_PATH_MAX];
+	char names[META_INDEX_MAX][META_NAME_MAX];
+	int count;
+	int scanned;
+	int overflowed;
+} MetaDirIndex;
+
 static MetaCacheEntry g_meta_cache[META_CACHE_SLOTS];
 static unsigned int g_meta_lru_clock = 0;
 static char g_meta_launch_dir[META_PATH_MAX];
+static MetaDirIndex g_cur_dir_index;
+static MetaDirIndex g_launch_dir_index;
 
 void metadata_init(const char *launch_dir)
 {
@@ -34,6 +54,8 @@ void metadata_init(const char *launch_dir)
 void clear_metadata_cache(void)
 {
 	memset(g_meta_cache, 0, sizeof(g_meta_cache));
+	memset(&g_cur_dir_index, 0, sizeof(g_cur_dir_index));
+	memset(&g_launch_dir_index, 0, sizeof(g_launch_dir_index));
 	g_meta_lru_clock = 0;
 }
 
@@ -245,6 +267,64 @@ static int try_load_meta_file(const char *path, RomMetadata *out)
 	return metadata_parse_buffer(buf, nread, out);
 }
 
+static void meta_index_add(MetaDirIndex *idx, const char *name)
+{
+	size_t len;
+	if (!name || !name[0]) return;
+	len = strlen(name);
+	if (len <= 4 || strcasecmp(name + len - 4, ".txt") != 0) return;
+	if (idx->count >= META_INDEX_MAX || len >= META_NAME_MAX) {
+		idx->overflowed = 1;
+		return;
+	}
+	memcpy(idx->names[idx->count], name, len + 1);
+	idx->count++;
+}
+
+static void meta_index_ensure(MetaDirIndex *idx, const char *covers_dir)
+{
+	if (!covers_dir || !covers_dir[0]) return;
+	if (idx->scanned && strcmp(idx->dir, covers_dir) == 0) return;
+	memset(idx, 0, sizeof(*idx));
+	snprintf(idx->dir, sizeof(idx->dir), "%s", covers_dir);
+	idx->scanned = 1;
+#ifdef __psp__
+	{
+		SceUID fd = sceIoDopen(covers_dir);
+		if (fd >= 0) {
+			SceIoDirent ent;
+			memset(&ent, 0, sizeof(ent));
+			while (sceIoDread(fd, &ent) > 0) {
+				meta_index_add(idx, ent.d_name);
+				memset(&ent, 0, sizeof(ent));
+			}
+			sceIoDclose(fd);
+		}
+	}
+#else
+	{
+		DIR *d = opendir(covers_dir);
+		if (d) {
+			struct dirent *ent;
+			while ((ent = readdir(d)) != NULL) {
+				meta_index_add(idx, ent->d_name);
+			}
+			closedir(d);
+		}
+	}
+#endif
+}
+
+static int meta_index_contains(const MetaDirIndex *idx, const char *txt_name)
+{
+	int i;
+	if (idx->overflowed) return 1;
+	for (i = 0; i < idx->count; i++) {
+		if (strcasecmp(idx->names[i], txt_name) == 0) return 1;
+	}
+	return 0;
+}
+
 const RomMetadata *metadata_get_for_rom(const char *current_dir, const char *rom_name, int is_dir)
 {
 	char key[META_PATH_MAX];
@@ -285,17 +365,23 @@ const RomMetadata *metadata_get_for_rom(const char *current_dir, const char *rom
 
 	if (current_dir && current_dir[0]) {
 		join_dir_path(covers_dir, sizeof(covers_dir), current_dir, "covers");
-		join_dir_path(candidate, sizeof(candidate), covers_dir, txt_name);
-		if (try_load_meta_file(candidate, &g_meta_cache[slot].data)) {
-			return &g_meta_cache[slot].data;
+		meta_index_ensure(&g_cur_dir_index, covers_dir);
+		if (meta_index_contains(&g_cur_dir_index, txt_name)) {
+			join_dir_path(candidate, sizeof(candidate), covers_dir, txt_name);
+			if (try_load_meta_file(candidate, &g_meta_cache[slot].data)) {
+				return &g_meta_cache[slot].data;
+			}
 		}
 	}
 
 	if (g_meta_launch_dir[0]) {
 		join_dir_path(covers_dir, sizeof(covers_dir), g_meta_launch_dir, "covers");
-		join_dir_path(candidate, sizeof(candidate), covers_dir, txt_name);
-		if (try_load_meta_file(candidate, &g_meta_cache[slot].data)) {
-			return &g_meta_cache[slot].data;
+		meta_index_ensure(&g_launch_dir_index, covers_dir);
+		if (meta_index_contains(&g_launch_dir_index, txt_name)) {
+			join_dir_path(candidate, sizeof(candidate), covers_dir, txt_name);
+			if (try_load_meta_file(candidate, &g_meta_cache[slot].data)) {
+				return &g_meta_cache[slot].data;
+			}
 		}
 	}
 

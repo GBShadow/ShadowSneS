@@ -100,6 +100,10 @@ int getFilePath(char *out, int can_exit)
         for (;;) {
             sceKernelLibcGettimeofday(&filer_cur, 0);
             if (timercmp(&filer_next, &filer_cur, <)) break;
+            {
+                long remain = (filer_next.tv_sec - filer_cur.tv_sec) * 1000000L + (filer_next.tv_usec - filer_cur.tv_usec);
+                if (remain > 2000) sceKernelDelayThread((SceUInt)(remain - 1500));
+            }
         }
         filer_next = filer_cur;
         filer_next.tv_usec += 33 * 1000;
@@ -131,7 +135,7 @@ int getFilePath(char *out, int can_exit)
             if (g_filtered_count > 0 && sel >= 0 && sel < g_filtered_count) {
                 cur_ent = &files[g_filtered_idx[sel]];
                 if (cur_ent->d_stat.st_attr & FIO_SO_IFDIR) {
-                    if (!strcmp(cur_ent->d_name, "..") || cur_ent->d_name[3] == ':') {
+                    if (!strcmp(cur_ent->d_name, "..") || (strlen(cur_ent->d_name) >= 4 && cur_ent->d_name[3] == ':')) {
                         up = 1;
                     } else {
                         size_t plen = strlen(path);
@@ -202,7 +206,7 @@ int getFilePath(char *out, int can_exit)
 
         if (up) {
             up = 0;
-            if (path[5]) {
+            if (strlen(path) > 5) {
                 p = strrchr(path, '/');
                 if (p) {
                     *p = 0;
@@ -214,7 +218,7 @@ int getFilePath(char *out, int can_exit)
                         reload_entries = 1;
                     }
                 }
-            } else if (nfiles > 0 && files[0].d_name[3] == ':') {
+            } else if (nfiles > 0 && strlen(files[0].d_name) >= 4 && files[0].d_name[3] == ':') {
                 snprintf(oldDir, sizeof(oldDir), "%s", path);
                 snprintf(path, sizeof(path), "%s", files[0].d_name);
                 library_ui_getDir(path);

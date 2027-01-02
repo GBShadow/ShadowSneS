@@ -12,7 +12,7 @@
 #include "no_cover_art.h"
 
 #define COVER_MAX_FILE_BYTES (2u * 1024u * 1024u)
-#define COVER_MAX_DIM        (2048u)
+#define COVER_MAX_DIM        (512u)
 #define COVER_CACHE_SLOTS    (8)
 #define COVER_PATH_MAX       (512)
 
@@ -293,7 +293,7 @@ static const unsigned short *lookup_or_load_cover(const char *current_dir, const
 
 void draw_selected_cover(const char *current_dir, const char *rom_name, int is_dir, int dest_x, int dest_y)
 {
-	int x, y;
+	int y;
 	int has_cover = 0;
 	const unsigned short *src = NULL;
 	unsigned short *vram = (unsigned short *)pgGetVramAddr(0, 0);
@@ -313,8 +313,6 @@ void draw_selected_cover(const char *current_dir, const char *rom_name, int is_d
 	for (y = 0; y < COVER_BOX_H; y++) {
 		unsigned short *dst_row = vram + (dest_y + y) * 512 + dest_x;
 		const unsigned short *src_row = src + y * COVER_BOX_W;
-		for (x = 0; x < COVER_BOX_W; x++) {
-			dst_row[x] = src_row[x];
-		}
+		memcpy(dst_row, src_row, COVER_BOX_W * sizeof(unsigned short));
 	}
 }
